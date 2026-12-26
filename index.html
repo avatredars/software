@@ -1124,7 +1124,7 @@
     const reader = new FileReader();
     reader.onloadend = async function() {
       try {
-        const apiUrl = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + appData.apiKey;
+        const apiUrl = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=' + appData.apiKey;
         const prompt = 'এই শিট থেকে পণ্যের নাম, সকালের অর্ডার (কার্টুন/পিস), SR মূল্য এবং সন্ধ্যার ফেরত পরিমাণ বাংলায় তালিকা করে দাও।';
         const bodyObj = {
           contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: file.type || 'image/jpeg', data: reader.result.split(',')[1] } }] }]
