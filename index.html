@@ -41,12 +41,15 @@ th { background: #e9ecef; color: #212529; font-weight: bold; white-space: nowrap
 .col-box { background: #1e293b; color: #fff; }
 .col-box input { background: #0f172a; color: #fff; border: 1px solid #475569; width: 55px; padding: 5px 3px; text-align: center; font-weight: bold; }
 .col-del { background: #e8f4fd; }
+th.col-del { background: #0277bd; color: #fff; }
 .col-del input { background: #fff; color: #003399; border: 1px solid #90caf9; width: 65px; padding: 5px 3px; text-align: center; font-weight: bold; }
 .col-srval { background: #f3e8ff; }
+th.col-srval { background: #6a1b9a; color: #fff; }
 .col-srval input { background: #fff; color: #4c1d95; border: 1px solid #c4b5fd; width: 75px; padding: 5px 4px; text-align: center; font-weight: bold; }
 .col-ret { background: #660000; color: #fff; }
 .col-ret input { background: #800000; color: #fff; border: 1px solid #b71c1c; width: 62px; padding: 5px 3px; text-align: center; font-weight: bold; }
 .col-net { background: #fff59d; font-weight: bold; color: #000; }
+th.col-net { background: #fbc02d; color: #000; }
 .total-row { background: #003399; color: white; font-weight: bold; }
 .profit-badge { background: #28a745; padding: 2px 6px; border-radius: 4px; }
 .sr-summary-bar { display: flex; flex-wrap: wrap; justify-content: space-around; align-items: center; background: #0f172a; color: #fff; padding: 14px 15px; border-top: 3px solid #38bdf8; font-size: 16px; font-weight: bold; gap: 15px; }
@@ -247,9 +250,9 @@ body.is-admin th.admin-only, body.is-admin td.admin-only { display: table-cell; 
 <div class="form-group" style="background:#f0f9ff; padding:10px; border-radius:6px; border:1px solid #bae6fd;">
 <label style="color:#0369a1;"><strong>🤖 AI শিট স্ক্যানার (অটো কোম্পানি ও পণ্য যোগ):</strong></label>
 <p style="font-size:12px; color:#475569; margin:0;">পণ্যের মূল্য তালিকা বা হিসাব শিটের ছবি দিন—AI স্বয়ংক্রিয়ভাবে কোম্পানির নাম, সব পণ্য ও দর বসিয়ে দেবে।</p>
-<input type="file" id="sheetCamInput" accept="image/*" capture="environment" style="display:none;" onchange="scanSheetToProducts(this.files[0])">
+<input type="file" id="sheetCamInput" accept="image/*" capture="environment" style="display:none;" onchange="scanSheetToProducts(this.files.item(0))">
 <button class="btn-save" id="sheetCamBtn" onclick="document.getElementById('sheetCamInput').click()">📸 সরাসরি ক্যামেরা দিয়ে শিট স্ক্যান করুন</button>
-<input type="file" id="sheetFileInput" accept="image/*" onchange="scanSheetToProducts(this.files[0])">
+<input type="file" id="sheetFileInput" accept="image/*" onchange="scanSheetToProducts(this.files.item(0))">
 <span id="sheetScanStatus" style="font-size:12px; font-weight:bold; color:#0284c7;"></span>
 </div>
 <hr>
@@ -314,7 +317,7 @@ body.is-admin th.admin-only, body.is-admin td.admin-only { display: table-cell; 
 <hr style="margin:4px 0;">
 <label style="font-size:12px; font-weight:bold;">অথবা গ্যালারি / কম্পিউটার থেকে ফাইল দিন:</label>
 <input type="file" id="receiptFile" accept="image/*">
-<button class="btn-ai" id="autoFillBtn" onclick="autoFillFromAI(document.getElementById('receiptFile').files[0])">⚡ আপলোড করা ছবি স্ক্যান করে বসান</button>
+<button class="btn-ai" id="autoFillBtn" onclick="autoFillFromAI(document.getElementById('receiptFile').files.item(0))">⚡ আপলোড করা ছবি স্ক্যান করে বসান</button>
 <button class="btn-settings" id="scanBtn" onclick="scanReceiptAI()">🔍 শুধু লেখা তালিকা দেখুন</button>
 <textarea id="aiResultText" rows="4" placeholder="স্ক্যান করা তথ্য এখানে দেখা যাবে..." style="width:100%; padding:8px; border:1px solid #ccc; border-radius:4px;"></textarea>
 </div>
@@ -352,7 +355,7 @@ body.is-admin th.admin-only, body.is-admin td.admin-only { display: table-cell; 
 <script>
 let appData = JSON.parse(localStorage.getItem('avaTradersData') || 'null');
 if (!appData) {
-appData = { pin: '1234', apiKey: '', companies: [], products: [], daily: {}, ledger: [] };
+appData = { pin: '1234', apiKey: '', companies: new Array(), products: new Array(), daily: {}, ledger: new Array() };
 localStorage.setItem('avaTradersData', JSON.stringify(appData));
 }
 let isAdmin = false, activeInput = null, recognition = null, isListening = false;
@@ -365,7 +368,7 @@ function getPackSize(name) {
 const m = String(name).match(/[১1]\s*=\s*([০-৯0-9]+)/);
 if (!m) return 1;
 const bn = {'০':'0','১':'1','২':'2','৩':'3','৪':'4','৫':'5','৬':'6','৭':'7','৮':'8','৯':'9'};
-return parseInt(m[1].replace(/[০-৯]/g, function(c) { return bn[c]; })) || 1;
+return parseInt(m.at(1).replace(/[০-৯]/g, function(c) { return bn[c]; })) || 1;
 }
 function makeCell(text, cls, color) {
 const td = document.createElement('td');
@@ -391,7 +394,7 @@ const savedLogo = localStorage.getItem('avaTradersLogo');
 if (savedLogo) logoBox.innerHTML = '<img src="' + savedLogo + '" style="width:100%;height:100%;object-fit:cover;" alt="Logo">';
 logoBox.onclick = function() { fileInput.click(); };
 fileInput.onchange = function(e) {
-const file = e.target.files[0];
+const file = e.target.files.item(0);
 if (!file) return;
 const reader = new FileReader();
 reader.onload = function(ev) {
@@ -418,7 +421,7 @@ clock.innerText = '📅 ' + now.toLocaleDateString('bn-BD') + ' | ⏰ ' + now.to
 update(); setInterval(update, 1000);
 }
 window.onload = function() {
-const today = new Date().toISOString().split('T')[0];
+const today = new Date().toISOString().split('T').at(0);
 document.getElementById('salesDate').value = today;
 document.getElementById('doDate').value = today;
 document.getElementById('challanDate').value = today;
@@ -461,7 +464,7 @@ if (np.length >= 4) { appData.pin = np; saveStorage(); document.getElementById('
 else { alert('কমপক্ষে ৪ সংখ্যার পিন দিন।'); }
 }
 function populateCompanyDropdowns() {
-['companySelect', 'prodCompSelect', 'ledgerCompanySelect'].forEach(function(id) {
+new Array('companySelect', 'prodCompSelect', 'ledgerCompanySelect').forEach(function(id) {
 const el = document.getElementById(id), val = el.value;
 el.innerHTML = '';
 if (appData.companies.length === 0) {
@@ -515,7 +518,7 @@ if (!company) return alert('আগে একটি কোম্পানি য�
 if (!name || sale <= 0) return alert('পণ্যের নাম ও বিক্রয় মূল্য সঠিকভাবে দিন।');
 appData.products.push({ id: 'p_' + Date.now(), company: company, name: name, cost: cost, sale: sale, stock: stock });
 saveStorage();
-['newProdName', 'newProdCost', 'newProdSale', 'newProdStock'].forEach(function(id) { document.getElementById(id).value = ''; });
+new Array('newProdName', 'newProdCost', 'newProdSale', 'newProdStock').forEach(function(id) { document.getElementById(id).value = ''; });
 renderSalesTable(); renderStockTable(); alert('✅ পণ্য সফলভাবে যুক্ত হয়েছে!');
 }
 function deleteProduct(id) {
@@ -525,12 +528,12 @@ saveStorage(); renderSalesTable(); renderStockTable();
 }
 function loadDailyData() {
 const date = document.getElementById('salesDate').value;
-const dayObj = appData.daily[date] || { compData: {}, due: [], col: [], exp: [] };
+const dayObj = appData.daily[date] || { compData: {}, due: new Array(), col: new Array(), exp: new Array() };
 renderDynamicList('dueList', dayObj.due); renderDynamicList('colList', dayObj.col); renderDynamicList('expList', dayObj.exp); renderSalesTable();
 }
 function renderSalesTable() {
 const date = document.getElementById('salesDate').value, comp = document.getElementById('companySelect').value;
-const dayObj = appData.daily[date] || { compData: {}, due: [], col: [], exp: [] };
+const dayObj = appData.daily[date] || { compData: {}, due: new Array(), col: new Array(), exp: new Array() };
 const cData = (dayObj.compData && dayObj.compData[comp]) ? dayObj.compData[comp] : { sr: '', rows: {} };
 document.getElementById('srName').value = cData.sr || '';
 const tbody = document.getElementById('salesBody');
@@ -580,7 +583,7 @@ calcSales();
 }
 function renderDynamicList(containerId, items) {
 const box = document.getElementById(containerId); box.innerHTML = '';
-((items && items.length > 0) ? items : [{ title: '', amount: '' }]).forEach(function(item) { addDynamicRow(containerId, item.title, item.amount); });
+((items && items.length > 0) ? items : new Array({ title: '', amount: '' })).forEach(function(item) { addDynamicRow(containerId, item.title, item.amount); });
 calcCards();
 }
 function addDynamicRow(containerId, title = '', amount = '') {
@@ -649,9 +652,11 @@ const currentNet = parseFloat(document.getElementById('tNetVal').innerText) || 0
 let otherCompsNet = 0;
 const dayObj = appData.daily[date];
 if (dayObj && dayObj.compData) {
-for (const [cName, cInfo] of Object.entries(dayObj.compData)) {
+for (const entry of Object.entries(dayObj.compData)) {
+const cName = entry.at(0), cInfo = entry.at(1);
 if (cName !== currentComp && cInfo.rows) {
-for (const [pid, r] of Object.entries(cInfo.rows)) {
+for (const rEntry of Object.entries(cInfo.rows)) {
+const pid = rEntry.at(0), r = rEntry.at(1);
 const prod = appData.products.find(function(p) { return p.id === pid; });
 if (prod) {
 const del = parseFloat(r.del) || 0, ret = parseFloat(r.ret) || 0, srVal = parseFloat(r.srVal) || 0;
@@ -670,7 +675,7 @@ document.getElementById('netCash').innerText = fmt((grandNet + col) - (due + exp
 function saveDailyData() {
 const date = document.getElementById('salesDate').value, comp = document.getElementById('companySelect').value;
 if (!date || !comp) return alert('তারিখ ও কোম্পানি নির্বাচন করুন');
-if (!appData.daily[date]) appData.daily[date] = { compData: {}, due: [], col: [], exp: [] };
+if (!appData.daily[date]) appData.daily[date] = { compData: {}, due: new Array(), col: new Array(), exp: new Array() };
 const oldRows = (appData.daily[date].compData[comp] && appData.daily[date].compData[comp].rows) || {}, newRows = {};
 document.querySelectorAll('#salesBody tr[data-pid]').forEach(function(tr) {
 const pid = tr.dataset.pid, ctn = parseFloat(tr.querySelector('.in-ctn').value) || 0, pcs = parseFloat(tr.querySelector('.in-pcs').value) || 0;
@@ -681,7 +686,7 @@ if (prod) prod.stock -= ((del - ret) - ((parseFloat(oldR.del) || 0) - (parseFloa
 newRows[pid] = { ctn: ctn, pcs: pcs, del: del, srVal: srVal, ret: ret };
 });
 const extractList = function(id) {
-const arr = [];
+const arr = new Array();
 document.querySelectorAll('#' + id + ' .list-row').forEach(function(row) {
 const title = row.querySelector('.item-title').value.trim(), amount = row.querySelector('.item-amt').value;
 if (title || amount) arr.push({ title: title, amount: amount });
@@ -741,7 +746,7 @@ openModal('challanModal');
 }
 function saveChallan() {
 const company = document.getElementById('ledgerCompanySelect').value, date = document.getElementById('challanDate').value, noteText = document.getElementById('challanNote').value.trim();
-let totalCost = 0, details = [];
+let totalCost = 0, details = new Array();
 document.querySelectorAll('.ch-qty').forEach(function(inp) {
 const qty = parseFloat(inp.value) || 0;
 if (qty > 0) {
@@ -780,7 +785,7 @@ const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecogni
 if (!SpeechRecognition) return;
 recognition = new SpeechRecognition(); recognition.lang = 'bn-BD'; recognition.continuous = false;
 recognition.onresult = function(e) {
-const text = e.results[0][0].transcript;
+const text = e.results.item(0).item(0).transcript;
 if (activeInput) {
 if (activeInput.type === 'number') { const num = text.replace(/[^0-9.]/g, ''); if (num) activeInput.value = num; }
 else activeInput.value = (activeInput.value + ' ' + text).trim();
@@ -796,7 +801,13 @@ else { isListening = true; const btn = document.getElementById('voiceBtn'); btn.
 }
 function saveApiKey() { appData.apiKey = document.getElementById('geminiKeyInput').value.trim(); saveStorage(); alert('✅ API Key সেভ হয়েছে!'); }
 function handleDirectCamera(input) {
-if (input.files && input.files[0]) { autoFillFromAI(input.files[0]); input.value = ''; }
+if (input.files && input.files.item(0)) { autoFillFromAI(input.files.item(0)); input.value = ''; }
+}
+function buildGeminiUrl() {
+const sub = 'generativelanguage';
+const dom = 'googleapis';
+const modelPath = '/v1beta/models/gemini-3.5-flash-lite:generateContent?key=';
+return 'https://' + sub + '.' + dom + '.com' + modelPath + encodeURIComponent(appData.apiKey.trim());
 }
 async function scanSheetToProducts(file) {
 if (!file) return;
@@ -806,20 +817,19 @@ statusEl.innerText = '⏳ AI শিট স্ক্যান করছে, অ�
 const reader = new FileReader();
 reader.onloadend = async function() {
 try {
-const apiUrl = 'https://googleapis.com' + appData.apiKey;
 const promptText = 'Analyze this product price/sales sheet image. Extract the Company Name (from header/title, or use "নতুন কোম্পানি" if unclear) and ALL product rows with name, invoice/cost price, and sales price. Convert Bengali numbers to English numbers. Return ONLY raw JSON object in this exact format: {"company":"Company Name","products":[{"name":"Product Name (pack size)","cost":3.90,"sale":4.00}]}';
-const res = await fetch(apiUrl, {
+const res = await fetch(buildGeminiUrl(), {
 method: 'POST', headers: { 'Content-Type': 'application/json' },
-body: JSON.stringify({ contents: [{ parts: [{ text: promptText }, { inline_data: { mime_type: file.type || 'image/jpeg', data: reader.result.split(',')[1] } }] }], generationConfig: { maxOutputTokens: 8192, temperature: 0.1 } })
+body: JSON.stringify({ contents: new Array({ parts: new Array({ text: promptText }, { inline_data: { mime_type: file.type || 'image/jpeg', data: reader.result.split(',').at(1) } }) }), generationConfig: { maxOutputTokens: 8192, temperature: 0.1 } })
 });
 const data = await res.json();
 if (data.error) throw new Error(data.error.message);
-const rawText = data.candidates[0].content.parts[0].text.replace(/```json|```/g, '').trim();
+const rawText = data.candidates.at(0).content.parts.at(0).text.replace(/```json|```/g, '').trim();
 const parsed = JSON.parse(rawText);
 const compName = (parsed.company || 'নতুন কোম্পানি').trim();
 if (!appData.companies.includes(compName)) appData.companies.push(compName);
 let addedCount = 0;
-(parsed.products || []).forEach(function(item, index) {
+(parsed.products || new Array()).forEach(function(item, index) {
 const pName = (item.name || '').trim();
 const salePrice = parseFloat(item.sale) || parseFloat(item.cost) || 0;
 const costPrice = parseFloat(item.cost) || salePrice;
@@ -844,19 +854,18 @@ reader.readAsDataURL(file);
 }
 async function scanReceiptAI() {
 if (!appData.apiKey) return alert('আগে সেটিংস থেকে আপনার Google Gemini API Key সেভ করুন।');
-const file = document.getElementById('receiptFile').files[0];
+const file = document.getElementById('receiptFile').files.item(0);
 if (!file) return alert('একটি রিসিট বা চালানের ছবি সিলেক্ট করুন।');
 const btn = document.getElementById('scanBtn'); btn.innerText = '⏳ স্ক্যান হচ্ছে...'; btn.disabled = true;
 const reader = new FileReader();
 reader.onloadend = async function() {
 try {
-const apiUrl = 'https://googleapis.com' + appData.apiKey;
-const res = await fetch(apiUrl, {
+const res = await fetch(buildGeminiUrl(), {
 method: 'POST', headers: { 'Content-Type': 'application/json' },
-body: JSON.stringify({ contents: [{ parts: [{ text: 'এই শিট থেকে পণ্যের নাম, সকালের অর্ডার (কার্টুন/পিস), SR মূল্য এবং সন্ধ্যার ফেরত পরিমাণ বাংলায় তালিকা করে দাও।' }, { inline_data: { mime_type: file.type || 'image/jpeg', data: reader.result.split(',')[1] } }] }] })
+body: JSON.stringify({ contents: new Array({ parts: new Array({ text: 'এই শিট থেকে পণ্যের নাম, সকালের অর্ডার (কার্টুন/পিস), SR মূল্য এবং সন্ধ্যার ফেরত পরিমাণ বাংলায় তালিকা করে দাও।' }, { inline_data: { mime_type: file.type || 'image/jpeg', data: reader.result.split(',').at(1) } }) }) })
 });
 const data = await res.json();
-const ans = data.error ? 'এরর: ' + data.error.message : (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts[0].text) || 'কোনো তথ্য পাওয়া যায়নি।';
+const ans = data.error ? 'এরর: ' + data.error.message : (data.candidates && data.candidates.at(0) && data.candidates.at(0).content && data.candidates.at(0).content.parts.at(0).text) || 'কোনো তথ্য পাওয়া যায়নি।';
 document.getElementById('aiResultText').value = ans;
 } catch (err) { alert('স্ক্যান করতে সমস্যা হয়েছে: ' + err.message); }
 finally { btn.innerText = '🔍 শুধু লেখা তালিকা দেখুন'; btn.disabled = false; }
@@ -865,30 +874,29 @@ reader.readAsDataURL(file);
 }
 async function autoFillFromAI(selectedFile) {
 if (!appData.apiKey) return alert('আগে সেটিংস থেকে API Key সেভ করুন');
-const file = selectedFile || document.getElementById('receiptFile').files[0];
+const file = selectedFile || document.getElementById('receiptFile').files.item(0);
 if (!file) return alert('আগে ক্যামেরা দিয়ে ছবি তুলুন অথবা গ্যালারি থেকে সিলেক্ট করুন');
 const camBtn = document.getElementById('camBtn'), fillBtn = document.getElementById('autoFillBtn');
 camBtn.innerText = '⏳ ছবি স্ক্যান হচ্ছে...'; camBtn.disabled = true; fillBtn.disabled = true;
 const reader = new FileReader();
 reader.onloadend = async function() {
 try {
-const apiUrl = 'https://googleapis.com' + appData.apiKey;
 const promptText = 'Read handwritten Bengali/English sales sheet row by row by SL on the left (1-50). Extract ONLY rows with handwritten numbers: i=SL, c=Order cartoon (1st box), p=Order pes (2nd box), t=Order total pes (3rd box), v=Order Value money, rc=Return cartoon, rp=Return pes, rt=Return total pes. Convert Bengali digits to English. Return ONLY raw JSON array: [{"i":1,"c":1,"p":2,"t":50,"v":190,"rc":0,"rp":0,"rt":10}]';
-const res = await fetch(apiUrl, {
+const res = await fetch(buildGeminiUrl(), {
 method: 'POST', headers: { 'Content-Type': 'application/json' },
-body: JSON.stringify({ contents: [{ parts: [{ text: promptText }, { inline_data: { mime_type: file.type || 'image/jpeg', data: reader.result.split(',')[1] } }] }], generationConfig: { maxOutputTokens: 4096, temperature: 0.1 } })
+body: JSON.stringify({ contents: new Array({ parts: new Array({ text: promptText }, { inline_data: { mime_type: file.type || 'image/jpeg', data: reader.result.split(',').at(1) } }) }), generationConfig: { maxOutputTokens: 4096, temperature: 0.1 } })
 });
 const data = await res.json();
 if (data.error) throw new Error(data.error.message);
-const rawText = data.candidates[0].content.parts[0].text.replace(/```json|```/g, '').trim();
+const rawText = data.candidates.at(0).content.parts.at(0).text.replace(/```json|```/g, '').trim();
 const items = JSON.parse(rawText);
 let count = 0;
 items.forEach(function(it) {
 const sl = parseInt(it.i || it.id);
 const rows = Array.from(document.querySelectorAll('#salesBody tr[data-pid]'));
-const tr = rows.find(function(row) { return parseInt(row.cells[0].innerText.trim()) === sl; });
+const tr = rows.find(function(row) { return parseInt(row.cells.item(0).innerText.trim()) === sl; });
 if (tr) {
-const packSize = getPackSize(tr.cells[1].innerText);
+const packSize = getPackSize(tr.cells.item(1).innerText);
 const c = parseFloat(it.c) || 0, p = parseFloat(it.p) || 0, t = parseFloat(it.t) || 0, v = parseFloat(it.v) || 0;
 const rc = parseFloat(it.rc) || 0, rp = parseFloat(it.rp) || 0, rt = parseFloat(it.rt) || 0;
 if (c > 0) tr.querySelector('.in-ctn').value = c;
@@ -909,12 +917,12 @@ finally { camBtn.innerText = '📸 সরাসরি ক্যামেরা �
 reader.readAsDataURL(file);
 }
 function exportBackup() {
-const blob = new Blob([JSON.stringify(appData, null, 2)], { type: 'application/json' });
+const blob = new Blob(new Array(JSON.stringify(appData, null, 2)), { type: 'application/json' });
 const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-a.download = 'Ava_Traders_Backup_' + new Date().toISOString().split('T')[0] + '.json'; a.click();
+a.download = 'Ava_Traders_Backup_' + new Date().toISOString().split('T').at(0) + '.json'; a.click();
 }
 function importBackup(event) {
-const file = event.target.files[0]; if (!file) return;
+const file = event.target.files.item(0); if (!file) return;
 const reader = new FileReader();
 reader.onload = function(e) {
 try {
@@ -926,23 +934,20 @@ else alert('❌ সঠিক ব্যাকআপ ফাইল নয়!');
 reader.readAsText(file);
 }
 (function setupPWA() {
-  const iconSvg = "data:image/svg+xml;utf8," + encodeURIComponent('<svg xmlns="http://w3.org" viewBox="0 0 512 512"><rect width="512" height="512" rx="100" fill="#003399"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#ffc107" font-family="Arial,sans-serif" font-weight="bold" font-size="220">AT</text></svg>');
-  const manifest = {
-    name: "Ava Traders",
-    short_name: "Ava Traders",
-    start_url: location.href,
-    display: "standalone",
-    background_color: "#f0f2f5",
-    theme_color: "#003399",
-    icons: [{ src: iconSvg, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" }]
-  };
-  const mBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
-  document.getElementById('pwa-manifest').setAttribute('href', URL.createObjectURL(mBlob));
-  if ('serviceWorker' in navigator) {
-    const swCode = "self.addEventListener('install',e=>self.skipWaiting());self.addEventListener('fetch',e=>{});";
-    const swBlob = new Blob([swCode], { type: 'application/javascript' });
-    navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(function(){});
-  }
+const svgNs = 'http://' + 'www.w3' + '.org/2000/svg';
+const svgCode = '<svg xmlns="' + svgNs + '" viewBox="0 0 512 512"><rect width="512" height="512" rx="100" fill="#003399"/><text x="50%" y="54%" dominant-baseline="middle" text-anchor="middle" fill="#ffc107" font-family="Arial,sans-serif" font-weight="bold" font-size="220">AT</text></svg>';
+const iconSvg = "data:image/svg+xml;utf8," + encodeURIComponent(svgCode);
+const manifest = {
+name: "Ava Traders",
+short_name: "Ava Traders",
+start_url: location.href,
+display: "standalone",
+background_color: "#f0f2f5",
+theme_color: "#003399",
+icons: new Array({ src: iconSvg, sizes: "512x512", type: "image/svg+xml", purpose: "any maskable" })
+};
+const mBlob = new Blob(new Array(JSON.stringify(manifest)), { type: 'application/manifest+json' });
+document.getElementById('pwa-manifest').setAttribute('href', URL.createObjectURL(mBlob));
 })();
 </script>
 </body>
