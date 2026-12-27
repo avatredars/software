@@ -1157,7 +1157,7 @@
     const reader = new FileReader();
     reader.onloadend = async function() {
       try {
-        const apiUrl = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + appData.apiKey;
+        const apiUrl = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=' + appData.apiKey;
         const promptText = 'Read handwritten Bengali/English sales sheet row by row by SL on the left (1-50). Extract ONLY rows with handwritten numbers: i=SL, c=Order cartoon (1st box), p=Order pes (2nd box), t=Order total pes (3rd box), v=Order Value money, rc=Return cartoon, rp=Return pes, rt=Return total pes. Convert Bengali digits to English. Return ONLY raw JSON array: [{"i":1,"c":1,"p":2,"t":50,"v":190,"rc":0,"rp":0,"rt":10}]';
         const bodyObj = {
           contents: [{ parts: [{ text: promptText }, { inline_data: { mime_type: file.type || 'image/jpeg', data: reader.result.split(',')[1] } }] }],
