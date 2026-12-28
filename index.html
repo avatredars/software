@@ -974,14 +974,30 @@
   async function downloadPreviewAsJPG() {
     if (!window.html2canvas) return alert('⏳ লাইব্রেরি লোড হচ্ছে, ২ সেকেন্ড পর ক্লিক করুন।');
     const btn = document.getElementById('modalJpgBtn'), orig = btn.innerHTML;
+    const paper = document.getElementById('srPreviewPaper');
+    const scrollBox = paper.parentElement;
     btn.innerHTML = '⏳ সেভ হচ্ছে...'; btn.disabled = true;
+    const oldScrollTop = scrollBox.scrollTop, oldScrollLeft = scrollBox.scrollLeft;
+    scrollBox.scrollTop = 0; scrollBox.scrollLeft = 0;
     try {
-      const canvas = await html2canvas(document.getElementById('srPreviewPaper'), { scale: 2, backgroundColor: '#fff' });
+      const canvas = await html2canvas(paper, {
+        scale: 2,
+        backgroundColor: '#fff',
+        width: paper.scrollWidth,
+        height: paper.scrollHeight,
+        windowWidth: paper.scrollWidth + 100,
+        windowHeight: paper.scrollHeight + 100,
+        scrollX: 0,
+        scrollY: 0
+      });
       const link = document.createElement('a');
       link.download = `Ava_Traders_SR_${document.getElementById('salesDate').value}.jpg`;
       link.href = canvas.toDataURL('image/jpeg', 0.95); link.click();
     } catch (e) { alert('সমস্যা: ' + e.message); }
-    finally { btn.innerHTML = orig; btn.disabled = false; }
+    finally {
+      scrollBox.scrollTop = oldScrollTop; scrollBox.scrollLeft = oldScrollLeft;
+      btn.innerHTML = orig; btn.disabled = false;
+    }
   }
 
   function setupVoice() {
