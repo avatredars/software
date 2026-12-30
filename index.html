@@ -723,6 +723,7 @@
     const cost = parseFloat(document.getElementById('newProdCost').value) || 0, sale = parseFloat(document.getElementById('newProdSale').value) || 0;
     const stock = parseFloat(document.getElementById('newProdStock').value) || 0;
     if (!name || sale <= 0) return alert('পণ্যের নাম ও বিক্রয় মূল্য দিন।');
+    if (!Array.isArray(appData.products)) appData.products = [];
     appData.products.push({ id: 'p_' + Date.now(), company, name, cost, sale, stock });
     saveStorage(); ['newProdName', 'newProdCost', 'newProdSale', 'newProdStock'].forEach(id => document.getElementById(id).value = '');
     renderSalesTable(); renderStockTable(); alert('✅ পণ্য যুক্ত হয়েছে!');
@@ -1077,6 +1078,7 @@
         let clean = data.candidates[0].content.parts[0].text.replace(/```json|```/g, '').trim();
         clean = clean.replace(/:\s*([০-৯0-9.]+)/g, (_, n) => ': ' + n.replace(/[০-৯]/g, d => bn[d]));
         const items = JSON.parse(clean);
+        if (!Array.isArray(appData.products)) appData.products = [];
         let added = 0;
         items.forEach((it, idx) => {
           const name = (it.name || '').trim();
