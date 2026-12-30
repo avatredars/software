@@ -568,6 +568,9 @@
       const res = await fetch(DB_URL);
       const cloudData = await res.json();
       if (cloudData && cloudData.companies) {
+        cloudData.products = cloudData.products || [];
+        cloudData.daily = cloudData.daily || {};
+        cloudData.ledger = cloudData.ledger || [];
         if (JSON.stringify(appData) !== JSON.stringify(cloudData)) {
           appData = cloudData;
           saveStorage(true);
@@ -745,6 +748,7 @@
   }
 
   function loadDailyData() {
+    if (!appData.daily) appData.daily = {};
     const date = document.getElementById('salesDate').value;
     const dayObj = appData.daily[date] || { compData: {}, due: [], col: [], exp: [] };
     renderDynamicList('dueList', dayObj.due); renderDynamicList('colList', dayObj.col); renderDynamicList('expList', dayObj.exp);
@@ -752,6 +756,8 @@
   }
 
   function renderSalesTable() {
+    if (!appData.daily) appData.daily = {};
+    if (!Array.isArray(appData.products)) appData.products = [];
     const date = document.getElementById('salesDate').value, comp = document.getElementById('companySelect').value;
     const dayObj = appData.daily[date] || { compData: {}, due: [], col: [], exp: [] };
     const cData = (dayObj.compData && dayObj.compData[comp]) ? dayObj.compData[comp] : { sr: '', rows: {} };
