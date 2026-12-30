@@ -549,7 +549,38 @@
     if (e.target.tagName === 'INPUT' && (e.target.type === 'text' || e.target.type === 'number')) activeInput = e.target;
   });
   function fmt(n) { return Math.round((n + Number.EPSILON) * 100) / 100; }
-  function saveStorage() { localStorage.setItem('avaTradersData', JSON.stringify(appData)); }
+  const DB_URL = 'https://' + 'ava-traders-default-rtdb' + '.firebaseio' + '.com/avaData.json';
+  let syncTimer = null;
+  function saveStorage(skipCloud) {
+    localStorage.setItem('avaTradersData', JSON.stringify(appData));
+    if (!skipCloud && navigator.onLine) {
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(() => {
+        fetch(DB_URL, { method: 'PUT', body: JSON.stringify(appData) }).catch(() => {});
+      }, 500);
+    }
+  }
+  async function syncFromCloud() {
+    if (!navigator.onLine) return;
+    const activeTag = document.activeElement && document.activeElement.tagName;
+    if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
+    try {
+      const res = await fetch(DB_URL);
+      const cloudData = await res.json();
+      if (cloudData && cloudData.companies) {
+        if (JSON.stringify(appData) !== JSON.stringify(cloudData)) {
+          appData = cloudData;
+          saveStorage(true);
+          populateCompanyDropdowns();
+          loadDailyData();
+          renderStockTable();
+          renderLedger();
+        }
+      } else if (appData && appData.companies) {
+        saveStorage(false);
+      }
+    } catch (e) {}
+  }
 
   function getPackSize(name) {
     const m = String(name).match(/[১1]\s*=\s*([০-৯0-9]+)/);
@@ -612,6 +643,8 @@
     document.getElementById('geminiKeyInput').value = appData.apiKey || '';
     initLogo(); startClock(); populateCompanyDropdowns();
     loadDailyData(); renderStockTable(); renderLedger(); setupVoice();
+    syncFromCloud();
+    setInterval(syncFromCloud, 5000);
   };
 
   function switchTab(tabId, btn) {
