@@ -704,15 +704,18 @@
   }
 
   function deleteCompany() {
-    const comp = document.getElementById('delCompSelect').value;
-    if (!comp || !confirm(`"${comp}" কোম্পানি ও এর সব পণ্য মুছতে চান?`)) return;
-    appData.companies = appData.companies.filter(c => c !== comp);
-    appData.products = appData.products.filter(p => p.company !== comp);
-    appData.ledger = appData.ledger.filter(l => l.company !== comp); Object.keys(appData.daily || {}).forEach(d => { if (appData.daily[d].compData) delete appData.daily[d].compData[comp]; });
+    const sel = document.getElementById('delCompSelect');
+    const comp = sel ? sel.value : '';
+    if (!comp) return alert('কোনো কোম্পানি সিলেক্ট করা নেই।');
+    if (!confirm('"' + comp + '" কোম্পানি ও এর সব পণ্য মুছতে চান?')) return;
+    appData.companies = (appData.companies || []).filter(c => String(c).trim() !== String(comp).trim());
+    appData.products = (appData.products || []).filter(p => String(p.company).trim() !== String(comp).trim());
+    appData.ledger = (appData.ledger || []).filter(l => String(l.company).trim() !== String(comp).trim());
+    Object.keys(appData.daily || {}).forEach(d => { if (appData.daily[d].compData) delete appData.daily[d].compData[comp]; });
     localStorage.setItem('avaTradersData', JSON.stringify(appData));
     if (navigator.onLine) fetch(DB_URL, { method: 'PUT', body: JSON.stringify(appData) }).catch(() => {});
     populateCompanyDropdowns(); renderSalesTable(); renderStockTable(); renderLedger();
-    alert('✅ কোম্পানি ও এর সব তথ্য স্থায়ীভাবে মুছে ফেলা হয়েছে!');
+    alert('✅ "' + comp + '" কোম্পানি মুছে ফেলা হয়েছে!');
   }
 
   function addProduct() {
@@ -1177,7 +1180,10 @@
 </script>
 <script>
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js');
+    navigator.serviceWorker.getRegistrations().then(regs => {
+      for (let r of regs) r.update();
+    });
+    navigator.serviceWorker.register('./sw.js?v=2');
   }
 </script>
 </body>
