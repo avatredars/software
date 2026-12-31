@@ -280,6 +280,7 @@
 
 <div class="nav-tabs no-print">
   <button class="tab-btn active" onclick="switchTab('salesTab', this)">📊 দৈনিক হিসাব খাতা</button>
+  <button class="tab-btn" onclick="switchTab('summaryTab', this)">📈 দৈনিক সামারি চার্ট</button>
   <button class="tab-btn" onclick="switchTab('stockTab', this)">📦 গোডাউন স্টক (Auto-Sync)</button>
   <button class="tab-btn" onclick="switchTab('ledgerTab', this)">📒 কোম্পানি লেজার (DO ও চালান)</button>
 </div>
@@ -325,22 +326,70 @@
   </div>
   <div class="cards-grid">
     <div class="card">
-      <div class="card-header"><span>📝 আজকের বাকি তালিকা</span><button class="btn-save btn-sm no-print" onclick="addDynamicRow('dueList')">+ যোগ</button></div>
+      <div class="card-header"><span>📝 আজকের বাকি (এই কোম্পানি)</span><button class="btn-save btn-sm no-print" onclick="addDynamicRow('dueList')">+ যোগ</button></div>
       <div id="dueList"></div><div class="card-total">মোট বাকি: <span id="totDue">0</span> ৳</div>
     </div>
     <div class="card">
-      <div class="card-header"><span>💰 বকেয়া আদায় তালিকা</span><button class="btn-save btn-sm no-print" onclick="addDynamicRow('colList')">+ যোগ</button></div>
+      <div class="card-header"><span>💰 বকেয়া আদায় (এই কোম্পানি)</span><button class="btn-save btn-sm no-print" onclick="addDynamicRow('colList')">+ যোগ</button></div>
       <div id="colList"></div><div class="card-total" style="color:#28a745;">মোট আদায়: <span id="totCol">0</span> ৳</div>
     </div>
     <div class="card">
-      <div class="card-header"><span>💸 দৈনিক খরচ</span><button class="btn-save btn-sm no-print" onclick="addDynamicRow('expList')">+ যোগ</button></div>
+      <div class="card-header"><span>💔 ড্যামেজ মাল (এই কোম্পানি)</span><button class="btn-save btn-sm no-print" onclick="addDynamicRow('dmgList')">+ যোগ</button></div>
+      <div id="dmgList"></div><div class="card-total">মোট ড্যামেজ: <span id="totDmg">0</span> ৳</div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span>💸 দৈনিক খরচ (সবার জন্য)</span><button class="btn-save btn-sm no-print" onclick="addDynamicRow('expList')">+ যোগ</button></div>
       <div id="expList"></div><div class="card-total">মোট খরচ: <span id="totExp">0</span> ৳</div>
     </div>
   </div>
   <div class="summary-footer">
     <div>আজকের সর্বমোট নিট বিক্রি (সব কোম্পানি): <span id="grandNetSale">0</span> ৳</div>
     <div>হিসাব ব্যালেন্স (সব কোম্পানি): <span id="grandBalance">0</span> ৳</div>
-    <div style="color:#003399;">হাতে নিট ক্যাশ: <span id="netCash">0</span> ৳</div>
+    <div style="color:#003399;">হাতে নিট ক্যাশ (সব মিলিয়ে): <span id="netCash">0</span> ৳</div>
+  </div>
+</div>
+
+<div id="summaryTab" class="tab-content">
+  <div class="control-bar no-print">
+    <input type="date" id="sumDate" onchange="renderSummaryChart()">
+    <button class="btn-save btn-sm" onclick="toggleAllSumComp(true)">সব টিক দিন</button>
+    <button class="btn-danger btn-sm" onclick="toggleAllSumComp(false)">সব বাদ দিন</button>
+  </div>
+  <div class="card" style="margin-bottom:12px;">
+    <div class="card-header"><span>🏢 কোম্পানি নির্বাচন করুন (যেগুলোর যোগফল দেখতে চান):</span></div>
+    <div id="sumCompCheckboxes" style="display:flex; flex-wrap:wrap; gap:12px;"></div>
+  </div>
+  <div class="cards-grid" style="margin-bottom:12px;">
+    <div class="card" style="border-left:4px solid #0284c7;">
+      <div style="font-size:13px; color:#555;">নির্বাচিত কোম্পানির মোট নিট বিক্রি</div>
+      <div style="font-size:22px; font-weight:bold; color:#0284c7;"><span id="sumCompTotal">0</span> ৳</div>
+    </div>
+    <div class="card" style="border-left:4px solid #eab308;">
+      <div style="font-size:13px; color:#555;">নির্বাচিত SR-এর মোট নিট বিক্রি</div>
+      <div style="font-size:22px; font-weight:bold; color:#ca8a04;"><span id="sumSrTotal">0</span> ৳</div>
+    </div>
+    <div class="card" style="border-left:4px solid #16a34a;">
+      <div style="font-size:13px; color:#555;">মোট SR কমিশন / লাভ</div>
+      <div style="font-size:22px; font-weight:bold; color:#16a34a;"><span id="sumCommTotal">0</span> ৳</div>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>নং</th><th class="col-name">কোম্পানি</th><th>SR-এর নাম</th>
+          <th>কোম্পানি বিক্রি</th><th>SR বিক্রি</th><th>বাকি</th><th>আদায়</th><th>ড্যামেজ</th>
+        </tr>
+      </thead>
+      <tbody id="sumTableBody"></tbody>
+    </table>
+  </div>
+  <div class="summary-footer">
+    <div>নির্বাচিত বাকি: <span id="sumDue">0</span> ৳</div>
+    <div>নির্বাচিত আদায়: <span id="sumCol">0</span> ৳</div>
+    <div>নির্বাচিত ড্যামেজ: <span id="sumDmg">0</span> ৳</div>
+    <div>দৈনিক খরচ (কমন): <span id="sumExp">0</span> ৳</div>
+    <div style="color:#003399;">নির্বাচিত নিট ক্যাশ: <span id="sumNetCash">0</span> ৳</div>
   </div>
 </div>
 
@@ -654,6 +703,7 @@
     document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
     document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
     document.getElementById(tabId).classList.add('active'); btn.classList.add('active');
+    if (tabId === 'summaryTab') renderSummaryChart();
     if (tabId === 'stockTab') renderStockTable();
     if (tabId === 'ledgerTab') renderLedger();
   }
@@ -751,7 +801,7 @@
     if (!appData.daily) appData.daily = {};
     const date = document.getElementById('salesDate').value;
     const dayObj = appData.daily[date] || { compData: {}, due: [], col: [], exp: [] };
-    renderDynamicList('dueList', dayObj.due); renderDynamicList('colList', dayObj.col); renderDynamicList('expList', dayObj.exp);
+    renderDynamicList('expList', dayObj.exp);
     renderSalesTable();
   }
 
@@ -760,8 +810,11 @@
     if (!Array.isArray(appData.products)) appData.products = [];
     const date = document.getElementById('salesDate').value, comp = document.getElementById('companySelect').value;
     const dayObj = appData.daily[date] || { compData: {}, due: [], col: [], exp: [] };
-    const cData = (dayObj.compData && dayObj.compData[comp]) ? dayObj.compData[comp] : { sr: '', rows: {} };
+    const cData = (dayObj.compData && dayObj.compData[comp]) ? dayObj.compData[comp] : { sr: '', rows: {}, due: [], col: [], dmg: [] };
     document.getElementById('srName').value = cData.sr || '';
+    renderDynamicList('dueList', cData.due || []);
+    renderDynamicList('colList', cData.col || []);
+    renderDynamicList('dmgList', cData.dmg || []);
     const tbody = document.getElementById('salesBody'); tbody.innerHTML = '';
     const compProducts = appData.products.filter(p => p.company === comp);
     if (compProducts.length === 0) {
@@ -853,22 +906,26 @@
 
   function calcFooterSummary(currCompNet, currSrNet) {
     const sumList = id => getDynamicList(id).reduce((s, x) => s + x.amt, 0);
-    const due = sumList('dueList'), col = sumList('colList'), exp = sumList('expList');
+    const due = sumList('dueList'), col = sumList('colList'), dmg = sumList('dmgList'), exp = sumList('expList');
     document.getElementById('totDue').textContent = fmt(due);
     document.getElementById('totCol').textContent = fmt(col);
+    document.getElementById('totDmg').textContent = fmt(dmg);
     document.getElementById('totExp').textContent = fmt(exp);
     const date = document.getElementById('salesDate').value, currComp = document.getElementById('companySelect').value;
     const dayObj = appData.daily[date] || { compData: {} };
-    let grandNet = currCompNet, grandSr = currSrNet;
+    let grandNet = currCompNet, grandSr = currSrNet, totDueAll = due, totColAll = col, totDmgAll = dmg;
     Object.keys(dayObj.compData || {}).forEach(c => {
       if (c !== currComp) {
         const cd = dayObj.compData[c];
         grandNet += (cd.compNet || 0); grandSr += (cd.srNet || cd.compNet || 0);
+        totDueAll += (cd.due || []).reduce((s, x) => s + (parseFloat(x.amt) || 0), 0);
+        totColAll += (cd.col || []).reduce((s, x) => s + (parseFloat(x.amt) || 0), 0);
+        totDmgAll += (cd.dmg || []).reduce((s, x) => s + (parseFloat(x.amt) || 0), 0);
       }
     });
     document.getElementById('grandNetSale').textContent = fmt(grandNet);
     document.getElementById('grandBalance').textContent = fmt(grandSr);
-    document.getElementById('netCash').textContent = fmt(grandSr + col - due - exp);
+    document.getElementById('netCash').textContent = fmt(grandSr + totColAll - totDueAll - totDmgAll - exp);
   }
 
   function saveDailyData() {
@@ -892,12 +949,57 @@
     appData.daily[date].compData[comp] = {
       sr: document.getElementById('srName').value.trim(), rows: newRows,
       compNet: parseFloat(document.getElementById('compNetSaleVal').textContent) || 0,
-      srNet: parseFloat(document.getElementById('srNetSaleVal').textContent) || 0
+      srNet: parseFloat(document.getElementById('srNetSaleVal').textContent) || 0,
+      due: getDynamicList('dueList'), col: getDynamicList('colList'), dmg: getDynamicList('dmgList')
     };
-    appData.daily[date].due = getDynamicList('dueList');
-    appData.daily[date].col = getDynamicList('colList');
     appData.daily[date].exp = getDynamicList('expList');
     saveStorage(); renderSalesTable(); renderStockTable(); alert('✅ হিসাব ও স্টক সেভ হয়েছে!');
+  }
+
+  function toggleAllSumComp(state) {
+    document.querySelectorAll('.sum-comp-chk').forEach(c => c.checked = state);
+    renderSummaryChart();
+  }
+
+  function renderSummaryChart() {
+    const dateInput = document.getElementById('sumDate');
+    if (!dateInput.value) dateInput.value = document.getElementById('salesDate').value;
+    const date = dateInput.value;
+    const chkWrap = document.getElementById('sumCompCheckboxes');
+    const prevChecked = Array.from(document.querySelectorAll('.sum-comp-chk:checked')).map(c => c.value);
+    const isFirstLoad = chkWrap.children.length === 0;
+    chkWrap.innerHTML = '';
+    (appData.companies || []).forEach(c => {
+      const checked = isFirstLoad ? true : prevChecked.includes(c);
+      const lbl = document.createElement('label');
+      lbl.style.cssText = 'display:inline-flex; align-items:center; gap:5px; background:#f1f5f9; padding:6px 10px; border-radius:6px; cursor:pointer; font-weight:bold; font-size:13px;';
+      lbl.innerHTML = `<input type="checkbox" class="sum-comp-chk" value="${c}" ${checked ? 'checked' : ''} onchange="renderSummaryChart()"> ${c}`;
+      chkWrap.appendChild(lbl);
+    });
+    const selectedComps = Array.from(document.querySelectorAll('.sum-comp-chk:checked')).map(c => c.value);
+    const dayObj = (appData.daily && appData.daily[date]) || { compData: {}, exp: [] };
+    let totComp = 0, totSr = 0, totDue = 0, totCol = 0, totDmg = 0;
+    const tbody = document.getElementById('sumTableBody'); tbody.innerHTML = '';
+    selectedComps.forEach((c, idx) => {
+      const cd = (dayObj.compData && dayObj.compData[c]) || { sr: '-', compNet: 0, srNet: 0, due: [], col: [], dmg: [] };
+      const cNet = parseFloat(cd.compNet) || 0, sNet = parseFloat(cd.srNet) || 0;
+      const cDue = (cd.due || []).reduce((s, x) => s + (parseFloat(x.amt) || 0), 0);
+      const cCol = (cd.col || []).reduce((s, x) => s + (parseFloat(x.amt) || 0), 0);
+      const cDmg = (cd.dmg || []).reduce((s, x) => s + (parseFloat(x.amt) || 0), 0);
+      totComp += cNet; totSr += sNet; totDue += cDue; totCol += cCol; totDmg += cDmg;
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${idx + 1}</td><td class="col-name">${c}</td><td>${cd.sr || '-'}</td><td style="font-weight:bold;">${fmt(cNet)}</td><td style="font-weight:bold;">${fmt(sNet)}</td><td>${fmt(cDue)}</td><td style="color:#16a34a;">${fmt(cCol)}</td><td style="color:#dc3545;">${fmt(cDmg)}</td>`;
+      tbody.appendChild(tr);
+    });
+    const exp = (dayObj.exp || []).reduce((s, x) => s + (parseFloat(x.amt) || 0), 0);
+    document.getElementById('sumCompTotal').textContent = fmt(totComp);
+    document.getElementById('sumSrTotal').textContent = fmt(totSr);
+    document.getElementById('sumCommTotal').textContent = fmt(totSr - totComp);
+    document.getElementById('sumDue').textContent = fmt(totDue);
+    document.getElementById('sumCol').textContent = fmt(totCol);
+    document.getElementById('sumDmg').textContent = fmt(totDmg);
+    document.getElementById('sumExp').textContent = fmt(exp);
+    document.getElementById('sumNetCash').textContent = fmt(totSr + totCol - totDue - totDmg - exp);
   }
   function renderStockTable() {
     const filter = document.getElementById('stockCompanyFilter').value, tbody = document.getElementById('stockBody');
