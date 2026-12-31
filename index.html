@@ -99,11 +99,18 @@
     #salesTab table { min-width: 1150px; }
     #salesTab thead th { position: sticky; top: 0; z-index: 10; }
     #salesTab th:nth-child(1), #salesTab td:nth-child(1) {
-      position: sticky; left: 0; z-index: 6; background: inherit; min-width: 36px; width: 36px;
+      position: sticky; left: 0; z-index: 6; background: inherit; min-width: 30px; width: 30px;
     }
     #salesTab th:nth-child(2), #salesTab td:nth-child(2) {
-      position: sticky; left: 36px; z-index: 6; border-right: 2px solid #64748b;
-      min-width: 185px; box-shadow: 3px 0 6px rgba(0,0,0,0.08);
+      position: sticky; left: 30px; z-index: 6; border-right: 2px solid #64748b;
+      min-width: 165px; max-width: 185px; white-space: normal; word-wrap: break-word;
+      box-shadow: 3px 0 6px rgba(0,0,0,0.08);
+    }
+    @media (max-width: 600px) {
+      #salesTab th:nth-child(1), #salesTab td:nth-child(1) { min-width: 26px; width: 26px; font-size: 11px; }
+      #salesTab th:nth-child(2), #salesTab td:nth-child(2) {
+        left: 26px !important; min-width: 110px !important; max-width: 120px !important; width: 115px !important; font-size: 11.5px; line-height: 1.2;
+      }
     }
     #salesTab thead th:nth-child(1), #salesTab thead th:nth-child(2) { z-index: 12; }
     #salesBody tr:nth-child(odd) { background-color: #ffffff; }
