@@ -90,10 +90,28 @@
       border-radius: 4px; font-size: 13px;
     }
     .table-wrap {
-      overflow-x: auto; background: white;
+      overflow: auto; max-height: 70vh; background: white;
       border-radius: 6px;
       box-shadow: 0 1px 4px rgba(0,0,0,0.1);
     }
+    #salesTab .table-wrap { cursor: grab; user-select: none; }
+    #salesTab .table-wrap.is-dragging, #salesTab .table-wrap.is-dragging * { cursor: grabbing !important; }
+    #salesTab table { min-width: 1150px; }
+    #salesTab thead th { position: sticky; top: 0; z-index: 10; }
+    #salesTab th:nth-child(1), #salesTab td:nth-child(1) {
+      position: sticky; left: 0; z-index: 6; background: inherit; min-width: 36px; width: 36px;
+    }
+    #salesTab th:nth-child(2), #salesTab td:nth-child(2) {
+      position: sticky; left: 36px; z-index: 6; border-right: 2px solid #64748b;
+      min-width: 185px; box-shadow: 3px 0 6px rgba(0,0,0,0.08);
+    }
+    #salesTab thead th:nth-child(1), #salesTab thead th:nth-child(2) { z-index: 12; }
+    #salesBody tr:nth-child(odd) { background-color: #ffffff; }
+    #salesBody tr:nth-child(even) { background-color: #eef2f6; }
+    #salesBody tr:nth-child(odd) .col-name { background-color: #fffdf5; }
+    #salesBody tr:nth-child(even) .col-name { background-color: #f1f5f9; }
+    #salesBody tr:focus-within { background-color: #fef08a !important; outline: 2px solid #eab308; }
+    #salesBody tr:focus-within td { background-color: #fef08a !important; color: #000 !important; }
     table {
       width: 100%; border-collapse: collapse;
       font-size: 13px; text-align: center;
@@ -482,10 +500,35 @@
   </div>
 </div>
 
+<div id="liveCamModal" class="modal" style="z-index:3000;">
+  <div class="modal-box" style="text-align:center;">
+    <div class="modal-head"><strong>📸 ক্যামেরায় ছবি তুলুন</strong><button class="btn-danger btn-sm" onclick="closeLiveCam()">✕</button></div>
+    <video id="liveCamVid" autoplay playsinline style="width:100%;max-height:320px;background:#000;border-radius:6px;"></video>
+    <div style="margin-top:10px;display:flex;gap:8px;justify-content:center;">
+      <button type="button" class="btn-save" onclick="snapLiveCam()">📸 ছবি ক্যাপচার করুন</button>
+      <button type="button" class="btn-danger" onclick="closeLiveCam()">বাতিল</button>
+    </div>
+  </div>
+</div>
+
 <div id="doModal" class="modal">
   <div class="modal-box">
     <div class="modal-head"><strong>💵 DO পেমেন্ট এন্ট্রি</strong><button class="btn-danger btn-sm" onclick="closeModal('doModal')">✕</button></div>
     <div class="form-group">
+      <div style="background:#f0f9ff;border:1px dashed #0284c7;padding:8px;border-radius:6px;text-align:center;">
+        <input type="file" id="doFileIn" accept="image/*" style="display:none" onchange="previewDoImg(this.files[0])">
+        <div style="display:flex;gap:6px;justify-content:center;">
+          <button type="button" class="btn-save btn-sm" onclick="openLiveCam('DO')">📸 ক্যামেরায় ছবি</button>
+          <button type="button" class="btn-ai btn-sm" onclick="doFileIn.click()">🖼️ স্ক্রিনশট দিন</button>
+        </div>
+        <div id="doPrevWrap" style="display:none;margin-top:8px;">
+          <img id="doThumb" style="max-width:100%;max-height:180px;border:1px solid #94a3b8;border-radius:6px;">
+          <div style="margin-top:6px;display:flex;gap:6px;justify-content:center;">
+            <button type="button" class="btn-manage btn-sm" id="doConvBtn" onclick="convertDoAI()">🔄 বাংলায় কনভার্ট</button>
+            <button type="button" class="btn-danger btn-sm" onclick="clearDoPrev()">✕ বাদ দিন</button>
+          </div>
+        </div>
+      </div>
       <input type="date" id="doDate"><input type="number" id="doAmount" placeholder="টাকার পরিমাণ">
       <input type="text" id="doNote" placeholder="ব্যাংক / চেক / বিবরণ..."><button class="btn-save" onclick="saveDoPayment()">DO সেভ করুন</button>
     </div>
@@ -493,12 +536,32 @@
 </div>
 
 <div id="challanModal" class="modal">
-  <div class="modal-box" style="max-width:550px;">
+  <div class="modal-box" style="max-width:650px;">
     <div class="modal-head"><strong>🚚 মাল চালান (স্টক বৃদ্ধি)</strong><button class="btn-danger btn-sm" onclick="closeModal('challanModal')">✕</button></div>
     <div class="form-group">
+      <div style="background:#f0fdf4;border:1px dashed #16a34a;padding:8px;border-radius:6px;text-align:center;">
+        <input type="file" id="chFileIn" accept="image/*" style="display:none" onchange="previewChImg(this.files[0])">
+        <div style="display:flex;gap:6px;justify-content:center;">
+          <button type="button" class="btn-save btn-sm" onclick="openLiveCam('CH')">📸 চালান ছবি তুলুন</button>
+          <button type="button" class="btn-ai btn-sm" onclick="chFileIn.click()">🖼️ গ্যালারি থেকে ছবি</button>
+        </div>
+        <div id="chPrevWrap" style="display:none;margin-top:8px;">
+          <div style="margin-bottom:5px;display:flex;gap:5px;justify-content:center;">
+            <button type="button" class="btn-settings btn-sm" onclick="zoomChImg(0.4)">➕ বড়</button>
+            <button type="button" class="btn-settings btn-sm" onclick="zoomChImg(-0.4)">➖ ছোট</button>
+            <button type="button" class="btn-settings btn-sm" onclick="zoomChImg(0)">↺ স্বাভাবিক</button>
+            <button type="button" class="btn-danger btn-sm" onclick="clearChPrev()">✕ বাদ</button>
+          </div>
+          <div style="overflow:auto;max-height:240px;border:1px solid #94a3b8;background:#fff;border-radius:6px;">
+            <img id="chThumb" style="width:100%;display:block;">
+          </div>
+          <button type="button" class="btn-manage" id="chConvBtn" style="margin-top:8px;width:100%;justify-content:center;" onclick="convertChAI()">🔄 বাংলায় কনভার্ট করে শুধু এই পণ্যগুলো দেখান</button>
+        </div>
+      </div>
       <input type="date" id="challanDate"><input type="text" id="challanNote" placeholder="চালান নং / গাড়ি নং...">
       <div id="challanItemsList" style="max-height:250px; overflow-y:auto; border:1px solid #ddd; padding:8px;"></div>
-      <button class="btn-save" onclick="saveChallan()">চালান ও স্টক সেভ করুন</button>
+      <button type="button" class="btn-ai btn-sm" onclick="addChallanRow()">➕ হাতে নতুন পণ্য যোগ করুন</button>
+      <button class="btn-save" onclick="saveChallan()">✅ যাচাই সম্পন্ন — জায়গামতো ইনপুট ও সেভ করুন</button>
     </div>
   </div>
 </div>
@@ -704,7 +767,7 @@
     ['salesDate', 'doDate', 'challanDate'].forEach(id => document.getElementById(id).value = today);
     document.getElementById('geminiKeyInput').value = appData.apiKey || '';
     initLogo(); startClock(); populateCompanyDropdowns();
-    loadDailyData(); renderStockTable(); renderLedger(); setupVoice();
+    loadDailyData(); renderStockTable(); renderLedger(); setupVoice(); setupTableDragScroll();
     syncFromCloud();
     setInterval(syncFromCloud, 5000);
   };
@@ -801,9 +864,48 @@
     saveStorage(); renderSalesTable(); renderStockTable();
   }
 
+  function setupTableDragScroll() {
+    const wrap = document.querySelector('#salesTab .table-wrap');
+    if (!wrap || wrap.dataset.dragReady) return;
+    wrap.dataset.dragReady = '1';
+    let isDown = false, startX, startY, scrollLeft, scrollTop;
+    wrap.addEventListener('mousedown', (e) => {
+      if (e.button !== 0 || e.target.tagName === 'BUTTON') return;
+      isDown = true; startX = e.clientX; startY = e.clientY;
+      scrollLeft = wrap.scrollLeft; scrollTop = wrap.scrollTop;
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!isDown) return;
+      const dx = e.clientX - startX, dy = e.clientY - startY;
+      if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+        wrap.classList.add('is-dragging');
+        if (document.activeElement && document.activeElement.tagName === 'INPUT') document.activeElement.blur();
+        wrap.scrollLeft = scrollLeft - dx * 1.4;
+        wrap.scrollTop = scrollTop - dy * 1.4;
+      }
+    });
+    window.addEventListener('mouseup', () => {
+      isDown = false;
+      setTimeout(() => { wrap.classList.remove('is-dragging'); }, 30);
+    });
+  }
+
   function deleteProduct(id) {
-    if (!confirm('পণ্যটি মুছে ফেলতে চান?')) return;
-    appData.products = appData.products.filter(p => p.id !== id);
+    if (!confirm('পণ্যটি মুছে এই সিরিয়ালের ঘরটি ফাঁকা রাখতে চান?')) return;
+    const prod = appData.products.find(p => p.id === id);
+    if (prod) { prod.isEmpty = true; prod.name = ''; prod.cost = 0; prod.sale = 0; prod.stock = 0; }
+    saveStorage(); renderSalesTable(); renderStockTable();
+  }
+
+  function fillEmptySlot(id) {
+    const prod = appData.products.find(p => p.id === id);
+    if (!prod) return;
+    const name = prompt('নতুন পণ্যের নাম (যেমন: এনার্জি (১=৪৮)):');
+    if (!name || !name.trim()) return;
+    const cost = parseFloat(prompt('ক্রয় মূল্য (Invoice):', '0')) || 0;
+    const sale = parseFloat(prompt('বিক্রয় মূল্য (Sales):', cost)) || 0;
+    const stock = parseFloat(prompt('প্রারম্ভিক স্টক (পিস):', '0')) || 0;
+    prod.name = name.trim(); prod.cost = cost; prod.sale = sale; prod.stock = stock; prod.isEmpty = false;
     saveStorage(); renderSalesTable(); renderStockTable();
   }
 
@@ -832,6 +934,11 @@
       td.colSpan = 15; tr.appendChild(td); tbody.appendChild(tr); calcSales(); return;
     }
     compProducts.forEach((p, idx) => {
+      if (p.isEmpty || !p.name) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${idx + 1}</td><td class="col-name" style="color:#94a3b8; font-style:italic;">--- ফাঁকা সিরিয়াল ---</td><td class="admin-only">-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td class="admin-only">-</td><td class="admin-only no-print"><button class="btn-save btn-sm" onclick="fillEmptySlot('${p.id}')">➕ পণ্য বসান</button></td>`;
+        tbody.appendChild(tr); return;
+      }
       const r = cData.rows[p.id] || { ctn: '', pcs: '', del: '', srVal: '', ret: '', customNet: '' };
       const packSize = getPackSize(p.name), tr = document.createElement('tr');
       tr.dataset.pid = p.id; tr.dataset.cost = p.cost; tr.dataset.sale = p.sale;
@@ -963,7 +1070,10 @@
       due: getDynamicList('dueList'), col: getDynamicList('colList'), dmg: getDynamicList('dmgList')
     };
     appData.daily[date].exp = getDynamicList('expList');
-    saveStorage(); renderSalesTable(); renderStockTable(); alert('✅ হিসাব ও স্টক সেভ হয়েছে!');
+    saveStorage(); renderSalesTable(); renderStockTable();
+    document.getElementById('sumDate').value = date;
+    renderSummaryChart();
+    alert('✅ হিসাব ও স্টক সেভ হয়েছে!');
   }
 
   function toggleAllSumComp(state) {
@@ -987,11 +1097,21 @@
       chkWrap.appendChild(lbl);
     });
     const selectedComps = Array.from(document.querySelectorAll('.sum-comp-chk:checked')).map(c => c.value);
+    const salesDateVal = document.getElementById('salesDate').value;
+    const activeComp = document.getElementById('companySelect').value;
     const dayObj = (appData.daily && appData.daily[date]) || { compData: {}, exp: [] };
     let totComp = 0, totSr = 0, totDue = 0, totCol = 0, totDmg = 0;
     const tbody = document.getElementById('sumTableBody'); tbody.innerHTML = '';
     selectedComps.forEach((c, idx) => {
-      const cd = (dayObj.compData && dayObj.compData[c]) || { sr: '-', compNet: 0, srNet: 0, due: [], col: [], dmg: [] };
+      let cd = (dayObj.compData && dayObj.compData[c]) || { sr: '-', compNet: 0, srNet: 0, due: [], col: [], dmg: [] };
+      if (date === salesDateVal && c === activeComp) {
+        cd = {
+          sr: document.getElementById('srName').value.trim() || cd.sr || '-',
+          compNet: parseFloat(document.getElementById('compNetSaleVal').textContent) || 0,
+          srNet: parseFloat(document.getElementById('srNetSaleVal').textContent) || 0,
+          due: getDynamicList('dueList'), col: getDynamicList('colList'), dmg: getDynamicList('dmgList')
+        };
+      }
       const cNet = parseFloat(cd.compNet) || 0, sNet = parseFloat(cd.srNet) || 0;
       const cDue = (cd.due || []).reduce((s, x) => s + (parseFloat(x.amt) || 0), 0);
       const cCol = (cd.col || []).reduce((s, x) => s + (parseFloat(x.amt) || 0), 0);
@@ -1014,7 +1134,8 @@
   function renderStockTable() {
     const filter = document.getElementById('stockCompanyFilter').value, tbody = document.getElementById('stockBody');
     tbody.innerHTML = ''; let tQty = 0, tVal = 0;
-    const list = filter === 'ALL' ? appData.products : appData.products.filter(p => p.company === filter);
+    const activeProds = appData.products.filter(p => !p.isEmpty && p.name);
+    const list = filter === 'ALL' ? activeProds : activeProds.filter(p => p.company === filter);
     list.forEach((p, idx) => {
       const val = fmt((p.stock || 0) * (p.cost || 0)); tQty += (p.stock || 0); tVal += val;
       const tr = document.createElement('tr');
@@ -1033,44 +1154,184 @@
     document.getElementById('tStockVal').textContent = fmt(tVal);
   }
 
+  let _doFile = null, _chFile = null, _doImg = '', _chZoom = 1, _camStream = null, _camTarget = '';
+
+  function compressImgForLedger(file, cb) {
+    const r = new FileReader();
+    r.onload = e => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas'), s = img.width > 650 ? 650 / img.width : 1;
+        c.width = img.width * s; c.height = img.height * s;
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        cb(c.toDataURL('image/jpeg', 0.65), e.target.result.split(',')[1]);
+      };
+      img.src = e.target.result;
+    };
+    r.readAsDataURL(file);
+  }
+
+  async function openLiveCam(t) {
+    _camTarget = t;
+    try {
+      _camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      document.getElementById('liveCamVid').srcObject = _camStream;
+      openModal('liveCamModal');
+    } catch (e) {
+      if (t === 'DO') document.getElementById('doFileIn').click();
+      else document.getElementById('chFileIn').click();
+    }
+  }
+
+  function closeLiveCam() {
+    if (_camStream) { _camStream.getTracks().forEach(t => t.stop()); _camStream = null; }
+    closeModal('liveCamModal');
+  }
+
+  function snapLiveCam() {
+    const vid = document.getElementById('liveCamVid'), c = document.createElement('canvas');
+    c.width = vid.videoWidth || 800; c.height = vid.videoHeight || 600;
+    c.getContext('2d').drawImage(vid, 0, 0, c.width, c.height);
+    closeLiveCam();
+    c.toBlob(b => {
+      const f = new File([b], 'cam.jpg', { type: 'image/jpeg' });
+      if (_camTarget === 'DO') previewDoImg(f); else previewChImg(f);
+    }, 'image/jpeg', 0.9);
+  }
+
+  function previewDoImg(file) {
+    if (!file) return; _doFile = file;
+    compressImgForLedger(file, url => {
+      _doImg = url; document.getElementById('doThumb').src = url;
+      document.getElementById('doPrevWrap').style.display = 'block';
+    });
+  }
+
+  function clearDoPrev() {
+    _doFile = null; _doImg = '';
+    document.getElementById('doPrevWrap').style.display = 'none';
+    document.getElementById('doFileIn').value = '';
+  }
+
+  function convertDoAI() {
+    if (!_doFile || !appData.apiKey) return alert('আগে ছবি এবং API Key দিন');
+    const btn = document.getElementById('doConvBtn'); btn.disabled = true; btn.innerText = '⏳ কনভার্ট হচ্ছে...';
+    compressImgForLedger(_doFile, async (_, b64) => {
+      try {
+        const res = await fetch(getGeminiUrl(), {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: 'Extract payment amount (number), date (YYYY-MM-DD or empty), and translate bank/ref note into Bengali. Return ONLY JSON: {"amount":0,"date":"","note":""}' }, { inline_data: { mime_type: 'image/jpeg', data: b64 } }] }] })
+        });
+        const j = await res.json();
+        const info = JSON.parse(j.candidates[0].content.parts[0].text.replace(/```json|```/g, '').trim());
+        if (info.amount) document.getElementById('doAmount').value = parseFloat(info.amount) || '';
+        if (info.date) document.getElementById('doDate').value = info.date;
+        if (info.note) document.getElementById('doNote').value = info.note;
+        alert('✅ তথ্য কনভার্ট হয়ে নিচে বসেছে! দেখে ও এডিট করে সেভ করুন।');
+      } catch (e) { alert('সমস্যা: ' + e.message); }
+      finally { btn.disabled = false; btn.innerText = '🔄 বাংলায় কনভার্ট'; }
+    });
+  }
+
   function saveDoPayment() {
     const comp = document.getElementById('ledgerCompanySelect').value, date = document.getElementById('doDate').value;
     const amt = parseFloat(document.getElementById('doAmount').value) || 0, note = document.getElementById('doNote').value.trim();
     if (amt <= 0) return alert('সঠিক টাকার পরিমাণ দিন।');
-    appData.ledger.push({ id: 'l_' + Date.now(), company: comp, date, type: 'DO', note: note || 'DO জমা', doAmt: amt, challanAmt: 0, items: [] });
+    appData.ledger.push({ id: 'l_' + Date.now(), company: comp, date, type: 'DO', note: note || 'DO জমা', doAmt: amt, challanAmt: 0, items: [], receiptImg: _doImg });
     saveStorage(); document.getElementById('doAmount').value = ''; document.getElementById('doNote').value = '';
-    closeModal('doModal'); renderLedger(); alert('✅ DO পেমেন্ট যুক্ত হয়েছে!');
+    clearDoPrev(); closeModal('doModal'); renderLedger(); alert('✅ DO পেমেন্ট ও রিসিট সেভ হয়েছে!');
+  }
+
+  function zoomChImg(delta) {
+    _chZoom = delta === 0 ? 1 : Math.min(3.5, Math.max(0.6, _chZoom + delta));
+    const img = document.getElementById('chThumb');
+    img.style.width = (_chZoom * 100) + '%'; img.style.maxWidth = 'none';
+  }
+
+  function previewChImg(file) {
+    if (!file) return; _chFile = file; _chZoom = 1;
+    const r = new FileReader();
+    r.onload = e => {
+      const img = document.getElementById('chThumb');
+      img.src = e.target.result; img.style.width = '100%';
+      document.getElementById('chPrevWrap').style.display = 'block';
+    };
+    r.readAsDataURL(file);
+  }
+
+  function clearChPrev() {
+    _chFile = null; document.getElementById('chPrevWrap').style.display = 'none';
+    document.getElementById('chFileIn').value = '';
+  }
+
+  function addChallanRow(name = '', cost = '', qty = '') {
+    const wrap = document.getElementById('challanItemsList');
+    if (wrap.querySelector('.empty-hint')) wrap.innerHTML = '';
+    const div = document.createElement('div'); div.className = 'list-row ch-item-row';
+    div.style.cssText = 'background:#fffbeb;padding:5px;border-radius:4px;border:1px solid #fcd34d;flex-wrap:wrap;';
+    div.innerHTML = `<input type="text" class="ch-r-name" placeholder="পণ্যের বাংলা নাম (১=৪৮)" value="${name}" style="flex:2;min-width:140px;font-weight:bold;"><input type="number" class="ch-r-cost" placeholder="দর" value="${cost}" style="width:65px;"><input type="number" class="ch-r-qty" placeholder="পিস" value="${qty}" style="width:65px;"><button type="button" class="btn-danger btn-sm" onclick="this.parentElement.remove()">✕</button>`;
+    wrap.appendChild(div);
   }
 
   function openChallanModal() {
-    const comp = document.getElementById('ledgerCompanySelect').value, wrap = document.getElementById('challanItemsList');
-    wrap.innerHTML = '';
-    appData.products.filter(p => p.company === comp).forEach(p => {
-      const div = document.createElement('div'); div.className = 'list-row';
-      div.innerHTML = `<span style="flex:2;font-size:12px;font-weight:bold;">${p.name} (দর: ${p.cost})</span><input type="number" data-pid="${p.id}" data-cost="${p.cost}" data-name="${p.name}" placeholder="পিস" style="width:80px;">`;
-      wrap.appendChild(div);
-    });
+    document.getElementById('challanItemsList').innerHTML = `<div class="empty-hint" style="font-size:12px;color:#64748b;padding:12px;text-align:center;">উপরে চালানের ছবি তুলে <b>"বাংলায় কনভার্ট"</b> চাপুন, অথবা নিচে <b>"+ পণ্য যোগ"</b> ক্লিক করুন।</div>`;
     openModal('challanModal');
+  }
+
+  function convertChAI() {
+    if (!_chFile || !appData.apiKey) return alert('আগে চালানের ছবি এবং API Key দিন');
+    const btn = document.getElementById('chConvBtn'); btn.disabled = true; btn.innerText = '⏳ কনভার্ট হচ্ছে...';
+    const r = new FileReader();
+    r.onloadend = async () => {
+      try {
+        const prompt = `Read ONLY the products written in this invoice/challan image (English or Bengali). Translate all product names and challan note into natural Bengali (keep pack size format like (১=৪৮)). Extract unit cost price and total pieces (multiply cartons by pack size). Return ONLY JSON: {"note":"চালান নং","items":[{"name":"বাংলা নাম (১=৪৮)","cost":10,"qty":48}]}`;
+        const res = await fetch(getGeminiUrl(), {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inline_data: { mime_type: _chFile.type || 'image/jpeg', data: r.result.split(',')[1] } }] }] })
+        });
+        const j = await res.json();
+        const p = JSON.parse(j.candidates[0].content.parts[0].text.replace(/```json|```/g, '').trim());
+        if (p.note) document.getElementById('challanNote').value = p.note;
+        const wrap = document.getElementById('challanItemsList'); wrap.innerHTML = '';
+        (p.items || []).forEach(it => { if (it.name) addChallanRow(it.name, +it.cost || 0, +it.qty || 0); });
+        alert(`✅ চালানের ${(p.items || []).length}টি পণ্য কনভার্ট হয়েছে! এখন নাম, দর ও পিস মিলিয়ে দেখে নিচের বাটনে চাপুন।`);
+      } catch (e) { alert('সমস্যা: ' + e.message); }
+      finally { btn.disabled = false; btn.innerText = '🔄 বাংলায় কনভার্ট করে শুধু এই পণ্যগুলো দেখান'; }
+    };
+    r.readAsDataURL(_chFile);
   }
 
   function saveChallan() {
     const comp = document.getElementById('ledgerCompanySelect').value, date = document.getElementById('challanDate').value;
     const note = document.getElementById('challanNote').value.trim();
     let totalCost = 0, descArr = [], items = [];
-    document.querySelectorAll('#challanItemsList input').forEach(inp => {
-      const qty = parseFloat(inp.value) || 0;
-      if (qty > 0) {
-        const pid = inp.dataset.pid, cost = parseFloat(inp.dataset.cost) || 0;
-        totalCost += qty * cost; descArr.push(`${inp.dataset.name} (${qty} পিস)`);
-        items.push({ pid, qty });
-        const prod = appData.products.find(p => p.id === pid);
-        if (prod) prod.stock = fmt((prod.stock || 0) + qty);
+    document.querySelectorAll('#challanItemsList .ch-item-row').forEach((row, idx) => {
+      const name = row.querySelector('.ch-r-name').value.trim();
+      const cost = parseFloat(row.querySelector('.ch-r-cost').value) || 0;
+      const qty = parseFloat(row.querySelector('.ch-r-qty').value) || 0;
+      if (name && qty > 0) {
+        let prod = (appData.products || []).find(p => p.company === comp && !p.isEmpty && p.name.trim() === name);
+        if (!prod) { prod = { id: 'p_' + Date.now() + '_' + idx, company: comp, name, cost, sale: cost, stock: 0 }; appData.products.push(prod); }
+        else if (cost > 0) { prod.cost = cost; }
+        prod.stock = fmt((prod.stock || 0) + qty);
+        totalCost += qty * cost; descArr.push(`${name} (${qty} পিস)`); items.push({ pid: prod.id, qty });
       }
     });
-    if (items.length === 0) return alert('অন্তত একটি পণ্যের পরিমাণ লিখুন।');
+    if (items.length === 0) return alert('অন্তত একটি পণ্যের নাম ও পিস দিন।');
     appData.ledger.push({ id: 'l_' + Date.now(), company: comp, date, type: 'CHALLAN', note: (note ? note + ': ' : '') + descArr.join(', '), doAmt: 0, challanAmt: fmt(totalCost), items });
-    saveStorage(); document.getElementById('challanNote').value = '';
-    closeModal('challanModal'); renderLedger(); renderStockTable(); renderSalesTable(); alert('✅ চালান ও স্টক যুক্ত হয়েছে!');
+    saveStorage(); document.getElementById('challanNote').value = ''; clearChPrev();
+    closeModal('challanModal'); renderLedger(); renderStockTable(); renderSalesTable();
+    alert(`✅ "${comp}" কোম্পানির স্টক, পণ্যের তালিকা ও লেজারে জায়গামতো ইনপুট হয়েছে!`);
+  }
+
+  function editLedgerEntry(id) {
+    const l = appData.ledger.find(x => x.id === id); if (!l) return;
+    const nd = prompt('তারিখ পরিবর্তন করুন:', l.date); if (!nd) return;
+    const nn = prompt('বিবরণ পরিবর্তন করুন:', l.note); if (nn === null) return;
+    l.date = nd.trim(); l.note = nn.trim();
+    if (l.type === 'DO') { const na = prompt('DO টাকা:', l.doAmt); if (na !== null) l.doAmt = parseFloat(na) || 0; }
+    else { const nc = prompt('চালান টাকা:', l.challanAmt); if (nc !== null) l.challanAmt = parseFloat(nc) || 0; }
+    saveStorage(); renderLedger();
   }
 
   function renderLedger() {
@@ -1080,16 +1341,23 @@
       totDo += (l.doAmt || 0); totCh += (l.challanAmt || 0);
       const tr = document.createElement('tr');
       tr.appendChild(makeCell(l.date)); tr.appendChild(makeCell(l.type === 'DO' ? 'DO জমা' : 'মাল চালান', '', l.type === 'DO' ? '#16a34a' : '#dc3545'));
-      tr.appendChild(makeCell(l.note, 'col-name')); tr.appendChild(makeCell(l.doAmt || '-')); tr.appendChild(makeCell(l.challanAmt || '-'));
-      const td = makeCell('', 'admin-only no-print'), btn = document.createElement('button');
-      btn.className = 'btn-danger btn-sm'; btn.textContent = '✕';
-      btn.onclick = () => {
+      const nTd = makeCell(l.note, 'col-name');
+      if (l.receiptImg) {
+        const rb = document.createElement('button'); rb.className = 'btn-ai btn-sm'; rb.textContent = '🖼️ রিসিট'; rb.style.marginLeft = '5px';
+        rb.onclick = () => { const w = window.open(''); w.document.write(`<img src="${l.receiptImg}" style="max-width:100%">`); };
+        nTd.appendChild(rb);
+      }
+      tr.appendChild(nTd); tr.appendChild(makeCell(l.doAmt || '-')); tr.appendChild(makeCell(l.challanAmt || '-'));
+      const td = makeCell('', 'admin-only no-print'); td.style.whiteSpace = 'nowrap';
+      const eb = document.createElement('button'); eb.className = 'btn-ai btn-sm'; eb.textContent = '✏️'; eb.style.marginRight = '4px'; eb.onclick = () => editLedgerEntry(l.id);
+      const db = document.createElement('button'); db.className = 'btn-danger btn-sm'; db.textContent = '✕';
+      db.onclick = () => {
         if (!confirm('এই এন্ট্রি মুছতে চান?')) return;
         if (l.items) l.items.forEach(it => { const p = appData.products.find(x => x.id === it.pid); if (p) p.stock = fmt((p.stock || 0) - it.qty); });
         appData.ledger = appData.ledger.filter(x => x.id !== l.id);
         saveStorage(); renderLedger(); renderStockTable(); renderSalesTable();
       };
-      td.appendChild(btn); tr.appendChild(td); tbody.appendChild(tr);
+      td.appendChild(eb); td.appendChild(db); tr.appendChild(td); tbody.appendChild(tr);
     });
     document.getElementById('ledTotalDo').textContent = fmt(totDo);
     document.getElementById('ledTotalChallan').textContent = fmt(totCh);
