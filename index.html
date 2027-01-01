@@ -309,6 +309,7 @@
     <input type="file" id="logoFileInput" accept="image/*" style="display:none;">
     <span>Ava Traders</span>
     <span class="role-badge" id="roleBadge" onclick="toggleRole()">Staff (লকড)</span>
+    <span id="netStatusBadge" style="background:#16a34a;color:#fff;padding:4px 10px;border-radius:6px;font-size:12px;">🟢 অনলাইন</span>
     <span id="liveClock" style="background:#1e293b;color:#fff;padding:4px 10px;border-radius:6px;font-size:12px;"></span>
   </div>
   <div class="top-actions no-print">
@@ -698,22 +699,36 @@
   function fmt(n) { return Math.round((n + Number.EPSILON) * 100) / 100; }
   const DB_URL = 'https://' + 'ava-traders-default-rtdb' + '.firebaseio' + '.com/avaData.json';
   let syncTimer = null;
+  function updateNetBadge(txt, bg) {
+    const b = document.getElementById('netStatusBadge');
+    if (b) { b.textContent = txt; b.style.background = bg; }
+  }
   function saveStorage(skipCloud) {
     localStorage.setItem('avaTradersData', JSON.stringify(appData));
-    if (!skipCloud && navigator.onLine) {
-      clearTimeout(syncTimer);
-      syncTimer = setTimeout(() => {
-        fetch(DB_URL, { method: 'PUT', body: JSON.stringify(appData) }).catch(() => {});
-      }, 500);
+    if (!skipCloud) {
+      localStorage.setItem('avaPendingSync', '1');
+      if (navigator.onLine) {
+        updateNetBadge('🔄 সিঙ্ক হচ্ছে...', '#d97706');
+        clearTimeout(syncTimer);
+        syncTimer = setTimeout(() => {
+          fetch(DB_URL, { method: 'PUT', body: JSON.stringify(appData) })
+            .then(r => { if (r.ok) { localStorage.removeItem('avaPendingSync'); updateNetBadge('🟢 অনলাইন (সিঙ্কড)', '#16a34a'); } })
+            .catch(() => updateNetBadge('🔴 অফলাইন (লোকালে সেভ)', '#dc2626'));
+        }, 400);
+      } else {
+        updateNetBadge('🔴 অফলাইন (লোকালে সেভ)', '#dc2626');
+      }
     }
   }
   async function syncFromCloud() {
-    if (!navigator.onLine) return;
+    if (!navigator.onLine) { updateNetBadge('🔴 অফলাইন (লোকালে সেভ)', '#dc2626'); return; }
+    if (localStorage.getItem('avaPendingSync') === '1') { saveStorage(false); return; }
     const activeTag = document.activeElement && document.activeElement.tagName;
     if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
     try {
       const res = await fetch(DB_URL);
       const cloudData = await res.json();
+      updateNetBadge('🟢 অনলাইন (সিঙ্কড)', '#16a34a');
       if (cloudData && cloudData.companies) {
         cloudData.products = cloudData.products || [];
         cloudData.daily = cloudData.daily || {};
@@ -729,8 +744,10 @@
       } else if (appData && appData.companies) {
         saveStorage(false);
       }
-    } catch (e) {}
+    } catch (e) { updateNetBadge('🔴 অফলাইন (লোকালে সেভ)', '#dc2626'); }
   }
+  window.addEventListener('online', () => { syncFromCloud(); });
+  window.addEventListener('offline', () => { updateNetBadge('🔴 অফলাইন (লোকালে সেভ)', '#dc2626'); });
 
   function getPackSize(name) {
     const m = String(name).match(/[১1]\s*=\s*([০-৯0-9]+)/);
@@ -1636,7 +1653,7 @@
     navigator.serviceWorker.getRegistrations().then(regs => {
       for (let r of regs) r.update();
     });
-    navigator.serviceWorker.register('./sw.js?v=2');
+    navigator.serviceWorker.register('./sw.js?v=3');
   }
 </script>
 </body>
