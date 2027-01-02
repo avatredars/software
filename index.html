@@ -121,8 +121,11 @@
     #salesTab th:nth-child(11), #salesTab td:nth-child(11),
     #salesTab th:nth-child(12), #salesTab td:nth-child(12),
     #salesTab th:nth-child(13), #salesTab td:nth-child(13) { width: 72px !important; }
-    #salesTab th:nth-child(14), #salesTab td:nth-child(14) { width: 92px !important; }
-    #salesTab th:nth-child(15), #salesTab td:nth-child(15) { width: 70px !important; }
+    #salesTab th:nth-child(14), #salesTab td:nth-child(14) { width: 68px !important; cursor: pointer; }
+    #salesTab th:nth-child(15), #salesTab td:nth-child(15) { width: 92px !important; }
+    #salesTab th:nth-child(16), #salesTab td:nth-child(16) { width: 70px !important; }
+    .low-stock-alert { background: #fee2e2 !important; color: #dc2626 !important; font-weight: bold !important; }
+    .ok-stock-badge { color: #16a34a; font-weight: bold; }
     #salesTab thead th { position: sticky; top: 0; z-index: 10; }
     @media (max-width: 600px) {
       #salesTab th:nth-child(1), #salesTab td:nth-child(1) { min-width: 26px; width: 26px; font-size: 11px; }
@@ -294,10 +297,12 @@
       @page { size: A4 portrait; margin: 2mm 3mm; }
       html, body { height: 100% !important; margin: 0 !important; padding: 0 !important; background: #fff !important; }
       .top-bar, .nav-tabs, .control-bar, .cards-grid, .summary-footer, .no-print,
-      #salesTab th:nth-child(3), #salesTab td:nth-child(3),
-      #salesTab th:nth-child(14), #salesTab td:nth-child(14),
-      #salesTab th:nth-child(15), #salesTab td:nth-child(15),
-      #salesTab tfoot td:nth-child(13), #salesTab tfoot td:nth-child(14) { display: none !important; }
+      body:not(.print-owner) #salesTab th:nth-child(3), body:not(.print-owner) #salesTab td:nth-child(3),
+      body:not(.print-owner) #salesTab th:nth-child(14), body:not(.print-owner) #salesTab td:nth-child(14),
+      body:not(.print-owner) #salesTab th:nth-child(15), body:not(.print-owner) #salesTab td:nth-child(15),
+      #salesTab th:nth-child(16), #salesTab td:nth-child(16),
+      body:not(.print-owner) #salesTab tfoot td:nth-child(13), body:not(.print-owner) #salesTab tfoot td:nth-child(14),
+      #salesTab tfoot td:nth-child(15) { display: none !important; }
       #salesTab.active { display: flex !important; flex-direction: column !important; justify-content: space-between !important; min-height: 98.5vh !important; }
       #srPrintHeader { display: block !important; text-align: center; border-bottom: 1.5px solid #000; padding-bottom: 2px; margin-bottom: 3px; color: #000; }
       .table-wrap { flex: 1 !important; display: flex !important; flex-direction: column !important; justify-content: space-between !important; box-shadow: none !important; border: none !important; overflow: visible !important; }
@@ -349,8 +354,13 @@
   <div class="control-bar no-print">
     <input type="date" id="salesDate" onchange="loadDailyData()">
     <select id="companySelect" onchange="renderSalesTable()"></select>
-    <input type="text" id="srName" placeholder="এরিয়া বা SR-এর নাম লিখুন..." style="min-width: 220px;">
-    <button class="btn-save" onclick="saveDailyData()">💾 হিসাব সেভ করুন</button>
+    <input type="text" id="srName" placeholder="এরিয়া বা রুট লিখুন..." oninput="autoSaveDraft()" style="min-width: 170px;">
+    <div style="display:inline-flex; gap:4px; align-items:center;">
+      <input type="text" id="prodSearchInput" placeholder="🔍 পণ্য খুঁজুন..." oninput="filterSalesProducts()" style="width:140px;">
+      <button type="button" class="btn-voice btn-sm" id="prodVoiceBtn" onclick="startProdVoiceSearch()" title="মুখে পণ্যের নাম বলুন">🎤</button>
+    </div>
+    <span id="autoSaveBadge" style="font-size:12px; color:#16a34a; font-weight:bold;">✅ অটো-সেভ চালু</span>
+    <button type="button" class="btn-settings btn-sm admin-only" onclick="openHistoryModal()">📜 আজকের হিস্ট্রি</button>
   </div>
   <div class="table-wrap">
     <table>
@@ -360,7 +370,7 @@
           <th class="col-box">কার্টুন</th><th class="col-box">খুচরা পিস</th><th class="col-del">মোট পিস</th>
           <th>বিক্রয় মূল্য</th><th class="col-srval">SR মূল্য</th><th class="col-ret">ফেরত</th>
           <th>ফেরত মূল্য</th><th class="col-net">নিট বিক্রি</th><th>মোট মূল্য</th>
-          <th class="admin-only">ক্রয় মূল্য</th><th class="admin-only no-print">এডিট / মুছুন</th>
+          <th class="admin-only">স্টক</th><th class="admin-only">ক্রয় মূল্য</th><th class="admin-only no-print">এডিট / মুছুন</th>
         </tr>
       </thead>
       <tbody id="salesBody"></tbody>
@@ -369,7 +379,7 @@
           <td colspan="2">এই কোম্পানির সর্বমোট</td><td class="admin-only"></td><td></td>
           <td id="tCtnQty">0</td><td id="tPcsQty">0</td><td id="tDelQty">0</td><td id="tDelVal">0</td>
           <td id="tSrVal">0</td><td id="tRetQty">0</td><td id="tRetVal">0</td><td id="tNetQty">0</td>
-          <td id="tNetVal">0</td><td class="admin-only"><span id="tCostVal">0</span> | লাভ: <span id="tProfit" class="profit-badge">0</span></td><td class="admin-only no-print"></td>
+          <td id="tNetVal">0</td><td class="admin-only" id="tSalesStock"></td><td class="admin-only"><span id="tCostVal">0</span> | লাভ: <span id="tProfit" class="profit-badge">0</span></td><td class="admin-only no-print"></td>
         </tr>
       </tfoot>
     </table>
@@ -383,7 +393,7 @@
     <div style="border-top:1px solid #000; padding-top:3px; width:150px; text-align:center;">SR-এর স্বাক্ষর</div>
     <div style="border-top:1px solid #000; padding-top:3px; width:150px; text-align:center;">ম্যানেজার / কর্তৃপক্ষের স্বাক্ষর</div>
   </div>
-  <div class="cards-grid">
+  <div class="cards-grid admin-only" style="width:100%;">
     <div class="card">
       <div class="card-header"><span>📝 আজকের বাকি (এই কোম্পানি)</span><button class="btn-save btn-sm no-print" onclick="addDynamicRow('dueList')">+ যোগ</button></div>
       <div id="dueList"></div><div class="card-total">মোট বাকি: <span id="totDue">0</span> ৳</div>
@@ -401,16 +411,24 @@
       <div id="expList"></div><div class="card-total">মোট খরচ: <span id="totExp">0</span> ৳</div>
     </div>
   </div>
-  <div class="summary-footer">
+  <div class="summary-footer admin-only" style="width:100%;">
     <div>আজকের সর্বমোট নিট বিক্রি (সব কোম্পানি): <span id="grandNetSale">0</span> ৳</div>
     <div>হিসাব ব্যালেন্স (সব কোম্পানি): <span id="grandBalance">0</span> ৳</div>
     <div style="color:#003399;">হাতে নিট ক্যাশ (সব মিলিয়ে): <span id="netCash">0</span> ৳</div>
   </div>
+  <datalist id="customerSuggestions"></datalist>
 </div>
 
 <div id="summaryTab" class="tab-content">
   <div class="control-bar no-print">
+    <select id="sumPeriodType" onchange="changeSumPeriodMode()">
+      <option value="DAY">📅 দৈনিক হিসাব</option>
+      <option value="MONTH">🗓️ পুরো মাসের হিসাব</option>
+      <option value="YEAR">📊 পুরো বছরের হিসাব</option>
+    </select>
     <input type="date" id="sumDate" onchange="renderSummaryChart()">
+    <input type="month" id="sumMonth" onchange="renderSummaryChart()" style="display:none;">
+    <select id="sumYear" onchange="renderSummaryChart()" style="display:none;"></select>
     <button class="btn-save btn-sm" onclick="toggleAllSumComp(true)">সব টিক দিন</button>
     <button class="btn-danger btn-sm" onclick="toggleAllSumComp(false)">সব বাদ দিন</button>
   </div>
@@ -525,13 +543,35 @@
   </div>
 </div>
 
+<div id="stockAlertModal" class="modal" style="z-index:2500;">
+  <div class="modal-box" style="max-width:360px;">
+    <div class="modal-head"><strong id="stockEditTitle">📦 স্টক ও লো-স্টক লিমিট</strong><button class="btn-danger btn-sm" onclick="closeModal('stockAlertModal')">✕</button></div>
+    <div class="form-group">
+      <label>বর্তমান স্টক (পিস):</label>
+      <input type="number" id="editCurrStockInput">
+      <label>সর্বনিম্ন স্টক লিমিট (এর নিচে নামলে লাল দেখাবে):</label>
+      <input type="number" id="editLowLimitInput" placeholder="যেমন: 10">
+      <button class="btn-save" onclick="saveStockAndLimit()">✅ সেভ করুন</button>
+    </div>
+  </div>
+</div>
+
+<div id="historyModal" class="modal" style="z-index:2500;">
+  <div class="modal-box" style="max-width:560px;">
+    <div class="modal-head"><strong>📜 আজকের পরিবর্তনের হিস্ট্রি লগ</strong><button class="btn-danger btn-sm" onclick="closeModal('historyModal')">✕</button></div>
+    <div id="historyListBody" style="max-height:350px; overflow-y:auto; font-size:13px;"></div>
+  </div>
+</div>
+
 <div id="srPreviewModal" class="modal no-print" style="z-index:2000;">
   <div class="modal-box" style="max-width:960px; width:96%; max-height:94vh; display:flex; flex-direction:column; padding:12px;">
-    <div class="modal-head" style="margin-bottom:8px; padding-bottom:8px;">
-      <strong style="font-size:16px; color:#003399;">👁️ SR শিট প্রিন্ট প্রিভিউ</strong>
-      <div style="display:flex; gap:8px;">
-        <button class="btn-pdf" onclick="executeSRPrint()">🖨️ প্রিন্ট / PDF</button>
-        <button id="modalJpgBtn" style="background:#10b981; color:#fff;" onclick="downloadPreviewAsJPG()">🖼️ Save as JPG</button>
+    <div class="modal-head" style="margin-bottom:8px; padding-bottom:8px; flex-wrap:wrap; gap:6px;">
+      <strong style="font-size:16px; color:#003399;">👁️ প্রিন্ট প্রিভিউ</strong>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <button id="btnPrintStaff" class="btn-ai btn-sm" onclick="setPrintMode('STAFF')">👷 Staff শিট</button>
+        <button id="btnPrintOwner" class="btn-manage btn-sm admin-only" onclick="setPrintMode('OWNER')">👑 Owner শিট</button>
+        <button class="btn-pdf btn-sm" onclick="executeSRPrint()">🖨️ প্রিন্ট / PDF</button>
+        <button id="modalJpgBtn" class="btn-sm" style="background:#10b981; color:#fff;" onclick="downloadPreviewAsJPG()">🖼️ Save as JPG</button>
         <button class="btn-danger btn-sm" onclick="closeModal('srPreviewModal')">✕</button>
       </div>
     </div>
@@ -1152,12 +1192,12 @@
     const compProducts = appData.products.filter(p => p.company === comp);
     if (compProducts.length === 0) {
       const tr = document.createElement('tr'), td = makeCell('কোনো পণ্য নেই। Admin মোডে পণ্য যোগ করুন।');
-      td.colSpan = 15; tr.appendChild(td); tbody.appendChild(tr); calcSales(); return;
+      td.colSpan = 16; tr.appendChild(td); tbody.appendChild(tr); calcSales(); return;
     }
     compProducts.forEach((p, idx) => {
       if (p.isEmpty || !p.name) {
         const tr = document.createElement('tr');
-        tr.innerHTML = `<td>${idx + 1}</td><td class="col-name" style="color:#94a3b8; font-style:italic;">--- ফাঁকা সিরিয়াল ---</td><td class="admin-only">-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td class="admin-only">-</td><td class="admin-only no-print"><button class="btn-save btn-sm" onclick="fillEmptySlot('${p.id}')">➕ পণ্য বসান</button></td>`;
+        tr.innerHTML = `<td>${idx + 1}</td><td class="col-name" style="color:#94a3b8; font-style:italic;">--- ফাঁকা সিরিয়াল ---</td><td class="admin-only">-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td>-</td><td class="admin-only">-</td><td class="admin-only">-</td><td class="admin-only no-print"><button class="btn-save btn-sm" onclick="fillEmptySlot('${p.id}')">➕ পণ্য বসান</button></td>`;
         tbody.appendChild(tr); return;
       }
       const r = cData.rows[p.id] || { ctn: '', pcs: '', del: '', srVal: '', ret: '', customNet: '' };
@@ -1165,31 +1205,104 @@
       tr.dataset.pid = p.id; tr.dataset.cost = p.cost; tr.dataset.sale = p.sale;
       const updCtn = () => {
         const c = parseFloat(tr.querySelector('.in-ctn').value) || 0, pc = parseFloat(tr.querySelector('.in-pcs').value) || 0;
-        tr.querySelector('.in-del').value = (c > 0 || pc > 0) ? ((c * packSize) + pc) : ''; calcSales();
+        tr.querySelector('.in-del').value = (c > 0 || pc > 0) ? ((c * packSize) + pc) : ''; calcSales(); autoSaveDraft();
       };
-      tr.appendChild(makeCell(idx + 1)); tr.appendChild(makeCell(`${p.name} (স্টক: ${p.stock})`, 'col-name'));
+      const onCellInp = () => { calcSales(); autoSaveDraft(); };
+      tr.appendChild(makeCell(idx + 1)); tr.appendChild(makeCell(p.name, 'col-name'));
       tr.appendChild(makeCell(p.cost, 'admin-only')); tr.appendChild(makeCell(p.sale));
       tr.appendChild(makeInputCell('col-box', 'in-ctn', r.ctn, 'কার্টুন', updCtn));
       tr.appendChild(makeInputCell('col-box', 'in-pcs', r.pcs, 'পিস', updCtn));
-      tr.appendChild(makeInputCell('col-del', 'in-del', r.del, 'মোট', calcSales));
+      tr.appendChild(makeInputCell('col-del', 'in-del', r.del, 'মোট', onCellInp));
       tr.appendChild(makeCell('0', 'out-del-val'));
-      tr.appendChild(makeInputCell('col-srval', 'in-sr-val', r.srVal, 'SR টাকা', calcSales));
-      tr.appendChild(makeInputCell('col-ret', 'in-ret', r.ret, 'ফেরত', calcSales));
+      tr.appendChild(makeInputCell('col-srval', 'in-sr-val', r.srVal, 'SR টাকা', onCellInp));
+      tr.appendChild(makeInputCell('col-ret', 'in-ret', r.ret, 'ফেরত', onCellInp));
       tr.appendChild(makeCell('0', 'out-ret-val')); tr.appendChild(makeCell('0', 'col-net out-net-qty'));
       const netTd = makeInputCell('col-net-val', 'in-net-val', r.customNet, 'মোট', function() {
         const isMan = this.value !== ''; this.dataset.manual = isMan ? '1' : '';
-        this.classList.toggle('is-manual', isMan); calcSales();
+        this.classList.toggle('is-manual', isMan); calcSales(); autoSaveDraft();
       });
       if (r.customNet !== undefined && r.customNet !== '' && r.customNet !== 0) {
         const inp = netTd.querySelector('input'); inp.dataset.manual = '1'; inp.classList.add('is-manual');
       }
-      tr.appendChild(netTd); tr.appendChild(makeCell('0', 'admin-only out-cost-val'));
+      tr.appendChild(netTd);
+      const isLow = (p.minStock !== undefined && p.minStock > 0 && (p.stock || 0) <= p.minStock);
+      const stTd = makeCell(p.stock || 0, 'admin-only out-stock-cell ' + (isLow ? 'low-stock-alert' : 'ok-stock-badge'));
+      stTd.title = 'ল্যাপটপে রাইট-ক্লিক বা মোবাইলে টাচ করে স্টক ও লিমিট এডিট করুন';
+      stTd.oncontextmenu = e => { e.preventDefault(); openStockAlertModal(p.id); };
+      stTd.ontouchend = e => { e.preventDefault(); openStockAlertModal(p.id); };
+      stTd.onclick = () => { if ('ontouchstart' in window) openStockAlertModal(p.id); };
+      tr.appendChild(stTd);
+      tr.appendChild(makeCell('0', 'admin-only out-cost-val'));
       const actTd = makeCell('', 'admin-only no-print'); actTd.style.whiteSpace = 'nowrap';
       const eb = document.createElement('button'); eb.className = 'btn-ai btn-sm'; eb.textContent = '✏️'; eb.onclick = () => editProduct(p.id);
       const db = document.createElement('button'); db.className = 'btn-danger btn-sm'; db.textContent = '✕'; db.onclick = () => deleteProduct(p.id);
       actTd.appendChild(eb); actTd.appendChild(db); tr.appendChild(actTd); tbody.appendChild(tr);
     });
-    calcSales();
+    setupEnterNavigation(); updateCustomerSuggestions(); calcSales();
+  }
+
+  let _editStockPid = null, _autoSaveTimer = null;
+  function openStockAlertModal(pid) {
+    const p = appData.products.find(x => x.id === pid); if (!p) return;
+    _editStockPid = pid;
+    document.getElementById('stockEditTitle').innerText = '📦 ' + p.name;
+    document.getElementById('editCurrStockInput').value = p.stock || 0;
+    document.getElementById('editLowLimitInput').value = p.minStock || '';
+    openModal('stockAlertModal');
+  }
+  function saveStockAndLimit() {
+    const p = appData.products.find(x => x.id === _editStockPid); if (!p) return;
+    const oldSt = p.stock || 0;
+    const ns = parseFloat(document.getElementById('editCurrStockInput').value) || 0;
+    const nl = parseFloat(document.getElementById('editLowLimitInput').value) || 0;
+    p.stock = fmt(ns); p.minStock = nl;
+    logDailyHistory(document.getElementById('salesDate').value, `${p.name}-এর স্টক পরিবর্তন: ${oldSt} ➔ ${p.stock} (লিমিট: ${nl})`);
+    saveStorage(); closeModal('stockAlertModal'); renderSalesTable(); renderStockTable();
+  }
+  function setupEnterNavigation() {
+    document.querySelectorAll('#salesBody input').forEach(inp => {
+      inp.onkeydown = e => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const cls = inp.className.split(' ')[0];
+          const all = Array.from(document.querySelectorAll(`#salesBody .${cls}`));
+          const next = all[all.indexOf(inp) + 1];
+          if (next) { next.focus(); next.select(); }
+        }
+      };
+    });
+  }
+  function normBn(s) {
+    return String(s || '').toLowerCase().replace(/[\s\-_()=।,.'"]/g, '')
+      .replace(/[ী]/g, 'ি').replace(/[ূ]/g, 'ু').replace(/[ৈ]/g, 'ে').replace(/[ৌ]/g, 'ো')
+      .replace(/[ণ]/g, 'ন').replace(/[শষ]/g, 'স').replace(/[ড়ঢ়]/g, 'র').replace(/[য়]/g, 'য')
+      .replace(/energy/g, 'এনার্জি').replace(/cake/g, 'কেক').replace(/mango/g, 'ম্যাংগো').replace(/lemon/g, 'লেমন')
+      .replace(/orange/g, 'অরেঞ্জ').replace(/chocolate/g, 'চকলেট').replace(/butter/g, 'বাটার').replace(/cream/g, 'ক্রিম');
+  }
+  function filterSalesProducts() {
+    const q = normBn(document.getElementById('prodSearchInput').value);
+    document.querySelectorAll('#salesBody tr[data-pid]').forEach(tr => {
+      const name = normBn(tr.cells[1].innerText);
+      let match = !q || name.includes(q);
+      if (!match && q.length >= 3) {
+        let hits = 0;
+        for (let i = 0; i < q.length - 1; i++) if (name.includes(q.slice(i, i + 2))) hits++;
+        match = (hits / (q.length - 1)) >= 0.45;
+      }
+      tr.style.display = match ? '' : 'none';
+    });
+  }
+  function startProdVoiceSearch() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return alert('ব্রাউজারে ভয়েস সাপোর্ট নেই।');
+    const r = new SR(); r.lang = 'bn-BD';
+    const b = document.getElementById('prodVoiceBtn'); b.classList.add('active');
+    r.onresult = e => {
+      document.getElementById('prodSearchInput').value = e.results[0][0].transcript;
+      filterSalesProducts();
+    };
+    r.onend = () => b.classList.remove('active');
+    r.start();
   }
   function calcSales() {
     let tCtn = 0, tPcs = 0, tDel = 0, tDelV = 0, tSrV = 0, tRet = 0, tRetV = 0, tNetQ = 0, tNetV = 0, tCostV = 0;
@@ -1224,8 +1337,51 @@
   function addDynamicRow(listId, nameVal = '', amtVal = '') {
     const wrap = document.getElementById(listId), row = document.createElement('div');
     row.className = 'list-row';
-    row.innerHTML = `<input type="text" placeholder="নাম / বিবরণ" value="${nameVal}"><input type="number" placeholder="টাকা" value="${amtVal}" oninput="calcSales()"><button class="btn-danger btn-sm no-print" onclick="this.parentElement.remove();calcSales();">✕</button>`;
+    const isCust = (listId === 'dueList' || listId === 'colList');
+    row.innerHTML = `<input type="text" ${isCust ? 'list="customerSuggestions"' : ''} placeholder="নাম / বিবরণ" value="${nameVal}" oninput="autoSaveDraft()"><input type="number" placeholder="টাকা" value="${amtVal}" oninput="calcSales();autoSaveDraft();"><button class="btn-danger btn-sm no-print" onclick="this.parentElement.remove();calcSales();autoSaveDraft();">✕</button>`;
     wrap.appendChild(row);
+  }
+  function updateCustomerSuggestions() {
+    const dl = document.getElementById('customerSuggestions'); if (!dl) return;
+    const route = document.getElementById('srName').value.trim().toLowerCase();
+    const map = appData.routeCustomers || {};
+    let names = new Set(route && map[route] ? map[route] : []);
+    Object.values(map).forEach(arr => (arr || []).forEach(n => names.add(n)));
+    dl.innerHTML = '';
+    names.forEach(n => { const o = document.createElement('option'); o.value = n; dl.appendChild(o); });
+  }
+  function saveRouteCustomers(route, list) {
+    if (!route) return;
+    const key = route.toLowerCase();
+    if (!appData.routeCustomers) appData.routeCustomers = {};
+    if (!appData.routeCustomers[key]) appData.routeCustomers[key] = [];
+    list.forEach(it => {
+      if (it.name && !appData.routeCustomers[key].includes(it.name)) appData.routeCustomers[key].push(it.name);
+    });
+  }
+  function logDailyHistory(date, msg) {
+    if (!appData.history) appData.history = {};
+    if (!appData.history[date]) appData.history[date] = [];
+    const time = new Date().toLocaleTimeString('bn-BD', { hour: '2-digit', minute: '2-digit' });
+    appData.history[date].unshift({ time, msg });
+    if (appData.history[date].length > 60) appData.history[date].pop();
+  }
+  function openHistoryModal() {
+    const date = document.getElementById('salesDate').value;
+    const list = (appData.history && appData.history[date]) || [];
+    const body = document.getElementById('historyListBody');
+    body.innerHTML = list.length === 0 ? '<div style="text-align:center;color:#64748b;padding:15px;">এই তারিখে কোনো পরিবর্তনের রেকর্ড নেই।</div>'
+      : list.map(h => `<div style="padding:7px;border-bottom:1px solid #eee;"><strong style="color:#003399;">⏰ ${h.time}:</strong> ${h.msg}</div>`).join('');
+    openModal('historyModal');
+  }
+  function autoSaveDraft() {
+    const badge = document.getElementById('autoSaveBadge');
+    if (badge) { badge.textContent = '⏳ সেভ হচ্ছে...'; badge.style.color = '#d97706'; }
+    clearTimeout(_autoSaveTimer);
+    _autoSaveTimer = setTimeout(() => {
+      saveDailyData(true);
+      if (badge) { badge.textContent = '✅ অটো-সেভ হয়েছে'; badge.style.color = '#16a34a'; }
+    }, 500);
   }
 
   function renderDynamicList(listId, arr) {
@@ -1266,17 +1422,27 @@
     document.getElementById('netCash').textContent = fmt(grandSr + totColAll - totDueAll - totDmgAll - exp);
   }
 
-  function saveDailyData() {
+  function saveDailyData(isAuto) {
     const date = document.getElementById('salesDate').value, comp = document.getElementById('companySelect').value;
+    if (!comp) return;
     if (!appData.daily[date]) appData.daily[date] = { compData: {}, due: [], col: [], exp: [] };
     const oldRows = (appData.daily[date].compData[comp] && appData.daily[date].compData[comp].rows) || {};
-    const newRows = {};
+    const newRows = {}, changes = [];
     document.querySelectorAll('#salesBody tr[data-pid]').forEach(tr => {
       const pid = tr.dataset.pid, del = parseFloat(tr.querySelector('.in-del').value) || 0, ret = parseFloat(tr.querySelector('.in-ret').value) || 0;
       const oldNet = oldRows[pid] ? ((parseFloat(oldRows[pid].del) || 0) - (parseFloat(oldRows[pid].ret) || 0)) : 0;
       const newNet = del - ret;
       const prod = appData.products.find(p => p.id === pid);
-      if (prod) prod.stock = fmt((prod.stock || 0) + oldNet - newNet);
+      if (prod && oldNet !== newNet) {
+        prod.stock = fmt((prod.stock || 0) + oldNet - newNet);
+        changes.push(`${prod.name} নিট বিক্রি: ${oldNet} ➔ ${newNet}`);
+        const stCell = tr.querySelector('.out-stock-cell');
+        if (stCell) {
+          stCell.textContent = prod.stock;
+          const isLow = (prod.minStock > 0 && prod.stock <= prod.minStock);
+          stCell.className = 'admin-only out-stock-cell ' + (isLow ? 'low-stock-alert' : 'ok-stock-badge');
+        }
+      }
       const netInp = tr.querySelector('.in-net-val');
       newRows[pid] = {
         ctn: tr.querySelector('.in-ctn').value, pcs: tr.querySelector('.in-pcs').value, del: tr.querySelector('.in-del').value,
@@ -1284,17 +1450,19 @@
         customNet: netInp.dataset.manual === '1' ? netInp.value : ''
       };
     });
+    const sr = document.getElementById('srName').value.trim();
+    const due = getDynamicList('dueList'), col = getDynamicList('colList'), dmg = getDynamicList('dmgList');
+    saveRouteCustomers(sr, due); saveRouteCustomers(sr, col); updateCustomerSuggestions();
     appData.daily[date].compData[comp] = {
-      sr: document.getElementById('srName').value.trim(), rows: newRows,
+      sr, rows: newRows,
       compNet: parseFloat(document.getElementById('compNetSaleVal').textContent) || 0,
       srNet: parseFloat(document.getElementById('srNetSaleVal').textContent) || 0,
-      due: getDynamicList('dueList'), col: getDynamicList('colList'), dmg: getDynamicList('dmgList')
+      due, col, dmg
     };
     appData.daily[date].exp = getDynamicList('expList');
-    saveStorage(); renderSalesTable(); renderStockTable();
-    document.getElementById('sumDate').value = date;
-    renderSummaryChart();
-    alert('✅ হিসাব ও স্টক সেভ হয়েছে!');
+    if (changes.length > 0) logDailyHistory(date, `[${comp}] ${changes.join(', ')}`);
+    saveStorage(); renderStockTable();
+    if (!isAuto) { renderSalesTable(); alert('✅ হিসাব ও স্টক সেভ হয়েছে!'); }
   }
 
   function toggleAllSumComp(state) {
@@ -1361,7 +1529,8 @@
       const val = fmt((p.stock || 0) * (p.cost || 0)); tQty += (p.stock || 0); tVal += val;
       const tr = document.createElement('tr');
       tr.appendChild(makeCell(idx + 1)); tr.appendChild(makeCell(p.company)); tr.appendChild(makeCell(p.name, 'col-name'));
-      tr.appendChild(makeCell(p.stock || 0, '', (p.stock || 0) <= 5 ? '#dc3545' : '#16a34a'));
+      const lim = p.minStock > 0 ? p.minStock : 5;
+      tr.appendChild(makeCell(p.stock || 0, '', (p.stock || 0) <= lim ? '#dc3545' : '#16a34a'));
       tr.appendChild(makeCell(p.cost, 'admin-only')); tr.appendChild(makeCell(val, 'admin-only'));
       const td = makeCell('', 'admin-only no-print'), btn = document.createElement('button');
       btn.className = 'btn-ai btn-sm'; btn.textContent = '✏️ স্টক';
@@ -1584,32 +1753,63 @@
     document.getElementById('ledTotalChallan').textContent = fmt(totCh);
     document.getElementById('ledBalance').textContent = fmt(totDo - totCh);
   }
+  let _printMode = 'STAFF';
+  function setPrintMode(mode) {
+    _printMode = (mode === 'OWNER' && isAdmin) ? 'OWNER' : 'STAFF';
+    document.body.classList.toggle('print-owner', _printMode === 'OWNER');
+    openSRPreview();
+  }
+
   function openSRPreview() {
+    if (!isAdmin) _printMode = 'STAFF';
+    const isOwner = (_printMode === 'OWNER' && isAdmin);
+    document.body.classList.toggle('print-owner', isOwner);
+    const bStaff = document.getElementById('btnPrintStaff'), bOwner = document.getElementById('btnPrintOwner');
+    if (bStaff) bStaff.style.outline = !isOwner ? '3px solid #003399' : 'none';
+    if (bOwner) bOwner.style.outline = isOwner ? '3px solid #003399' : 'none';
     const paper = document.getElementById('srPreviewPaper'); paper.innerHTML = '';
     const date = document.getElementById('salesDate').value || '', comp = document.getElementById('companySelect').value || '';
     const sr = document.getElementById('srName').value.trim() || '........................';
     const tableClone = document.querySelector('#salesTab table').cloneNode(true);
-    tableClone.style.cssText = 'width:100%;border-collapse:collapse;font-size:10.5px;text-align:center;color:#000;background:#fff;';
+    tableClone.style.cssText = 'width:100%;border-collapse:collapse;font-size:10px;text-align:center;color:#000;background:#fff;';
     tableClone.querySelectorAll('tr').forEach(tr => {
+      if (tr.style.display === 'none') { tr.remove(); return; }
       Array.from(tr.cells).forEach((cell, idx) => {
-        if (idx === 2 || idx === 13 || idx === 14) { cell.remove(); return; }
+        const hideCol = isOwner ? (idx === 15) : (idx === 2 || idx === 13 || idx === 14 || idx === 15);
+        if (hideCol) { cell.remove(); return; }
         cell.style.cssText = 'border:1px solid #000;padding:2px;line-height:1.15;color:#000;background:#fff;';
         if (tr.parentElement.tagName === 'THEAD' || tr.classList.contains('total-row')) { cell.style.background = '#e2e8f0'; cell.style.fontWeight = 'bold'; }
-        if (idx === 1) { cell.style.textAlign = 'left'; cell.style.whiteSpace = 'nowrap'; cell.style.fontWeight = 'bold'; cell.innerText = cell.innerText.replace(/\s*\(স্টক:.*?\)/g, ''); }
+        if (idx === 1) { cell.style.textAlign = 'left'; cell.style.whiteSpace = 'nowrap'; cell.style.fontWeight = 'bold'; }
         const inp = cell.querySelector('input');
         if (inp) cell.innerText = inp.value ? inp.value : '';
         else if (tr.parentElement.tagName === 'TBODY' && (idx === 7 || idx === 10 || idx === 11) && cell.innerText.trim() === '0') cell.innerText = '';
         else if (tr.classList.contains('total-row') && cell.id && cell.innerText.trim() === '0') cell.innerText = '';
       });
     });
-    const tfootCells = tableClone.querySelectorAll('tfoot td'); if (tfootCells.length > 11) tfootCells[11].remove();
+    const tfootCells = tableClone.querySelectorAll('tfoot td');
+    if (!isOwner && tfootCells.length > 11) tfootCells[11].remove();
+    if (isOwner && tfootCells.length > 14) tfootCells[14].remove();
     const sumClone = document.querySelector('.sr-summary-bar').cloneNode(true);
-    sumClone.style.cssText = 'display:flex;justify-content:space-around;background:#fff;color:#000;border:1px solid #000;padding:5px;font-size:12px;font-weight:bold;margin-top:4px;';
-    sumClone.querySelectorAll('div, span').forEach(el => { el.style.color = '#000'; el.style.fontSize = '12px'; });
-    paper.innerHTML = `<div style="text-align:center;border-bottom:1.5px solid #000;padding-bottom:4px;margin-bottom:5px;"><div style="font-size:17px;font-weight:bold;">Ava Traders - দৈনিক SR অর্ডার ও বিক্রয় শিট</div><div style="display:flex;justify-content:space-between;font-size:11.5px;margin-top:3px;font-weight:bold;"><span>কোম্পানি: ${comp}</span><span>SR: ${sr}</span><span>তারিখ: ${date}</span></div></div>`;
+    sumClone.style.cssText = 'display:flex;justify-content:space-around;background:#fff;color:#000;border:1px solid #000;padding:5px;font-size:11.5px;font-weight:bold;margin-top:4px;';
+    sumClone.querySelectorAll('div, span').forEach(el => { el.style.color = '#000'; el.style.fontSize = '11.5px'; });
+    const titleTxt = isOwner ? 'Ava Traders - দৈনিক পূর্ণাঙ্গ হিসাব শিট (Owner কপি)' : 'Ava Traders - দৈনিক SR অর্ডার ও বিক্রয় শিট';
+    paper.innerHTML = `<div style="text-align:center;border-bottom:1.5px solid #000;padding-bottom:4px;margin-bottom:5px;"><div style="font-size:16px;font-weight:bold;">${titleTxt}</div><div style="display:flex;justify-content:space-between;font-size:11px;margin-top:3px;font-weight:bold;"><span>কোম্পানি: ${comp}</span><span>এরিয়া/SR: ${sr}</span><span>তারিখ: ${date}</span></div></div>`;
     paper.appendChild(tableClone); paper.appendChild(sumClone);
+    if (isOwner) {
+      const fmtList = id => getDynamicList(id).map(x => `${x.name} (${x.amt})`).join(', ') || 'নেই';
+      const extraBox = document.createElement('div');
+      extraBox.style.cssText = 'border:1px solid #000;padding:5px;margin-top:4px;font-size:10.5px;line-height:1.4;';
+      extraBox.innerHTML = `<div><b>বাকি (${document.getElementById('totDue').textContent} ৳):</b> ${fmtList('dueList')}</div>
+        <div><b>আদায় (${document.getElementById('totCol').textContent} ৳):</b> ${fmtList('colList')}</div>
+        <div><b>ড্যামেজ (${document.getElementById('totDmg').textContent} ৳):</b> ${fmtList('dmgList')} | <b>দৈনিক খরচ (${document.getElementById('totExp').textContent} ৳):</b> ${fmtList('expList')}</div>
+        <div style="border-top:1px solid #000;margin-top:3px;padding-top:3px;font-weight:bold;display:flex;justify-content:space-between;">
+          <span>সব কোম্পানির নিট বিক্রি: ${document.getElementById('grandNetSale').textContent} ৳</span>
+          <span>হাতে নিট ক্যাশ: ${document.getElementById('netCash').textContent} ৳</span>
+        </div>`;
+      paper.appendChild(extraBox);
+    }
     const signDiv = document.createElement('div');
-    signDiv.style.cssText = 'display:flex;justify-content:space-between;margin-top:26px;padding:0 18px;font-size:11.5px;font-weight:bold;';
+    signDiv.style.cssText = 'display:flex;justify-content:space-between;margin-top:22px;padding:0 18px;font-size:11px;font-weight:bold;';
     signDiv.innerHTML = '<div style="border-top:1px solid #000;padding-top:3px;width:150px;text-align:center;">SR-এর স্বাক্ষর</div><div style="border-top:1px solid #000;padding-top:3px;width:150px;text-align:center;">কর্তৃপক্ষের স্বাক্ষর</div>';
     paper.appendChild(signDiv); openModal('srPreviewModal');
   }
