@@ -127,7 +127,15 @@
     .low-stock-alert { background: #fee2e2 !important; color: #dc2626 !important; font-weight: bold !important; }
     .ok-stock-badge { color: #16a34a; font-weight: bold; }
     #salesTab thead th { position: sticky; top: 0; z-index: 10; }
+    html, body { max-width: 100vw; overflow-x: hidden; }
+    .modal-box { max-width: 95vw !important; box-sizing: border-box; }
     @media (max-width: 600px) {
+      body { padding: 6px; }
+      .top-bar { padding: 8px 10px; }
+      .brand-title { font-size: 17px; gap: 6px; }
+      .cards-grid { grid-template-columns: 1fr !important; }
+      .summary-footer { flex-direction: column; font-size: 13px; padding: 10px; }
+      .modal-box { padding: 12px; width: 96vw !important; }
       #salesTab th:nth-child(1), #salesTab td:nth-child(1) { min-width: 26px; width: 26px; font-size: 11px; }
       #salesTab th:nth-child(2), #salesTab td:nth-child(2) {
         left: 26px !important; min-width: 110px !important; max-width: 120px !important; width: 115px !important; font-size: 11.5px; line-height: 1.2;
@@ -537,8 +545,16 @@
       <button class="btn-save" onclick="addProduct()">পণ্য সেভ করুন</button>
     </div><hr>
     <div class="form-group">
-      <label><strong>কোম্পানি মুছে ফেলুন:</strong></label>
-      <div style="display:flex; gap:6px;"><select id="delCompSelect" style="flex:1;"></select><button class="btn-danger" onclick="deleteCompany()">মুছুন</button></div>
+      <label><strong>কোম্পানি বা পণ্য মুছে ফেলুন:</strong></label>
+      <select id="delCompSelect" style="width:100%; margin-bottom:6px;"></select>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <button class="btn-danger btn-sm" style="flex:1;" onclick="deleteCompanyOnly()">🏢 শুধু কোম্পানি মুছুন</button>
+        <button class="btn-danger btn-sm" style="flex:1;" onclick="deleteCompProductsOnly()">📦 শুধু পণ্যগুলো মুছুন</button>
+        <button class="btn-danger btn-sm" style="width:100%;" onclick="deleteCompany()">🗑️ কোম্পানি ও পণ্য দুটোই মুছুন</button>
+      </div>
+    </div><hr>
+    <div class="form-group">
+      <button class="btn-settings" style="width:100%; justify-content:center;" onclick="openTrashModal()">♻️ ডিলিট হিস্ট্রি ও রিকভারি (Trash)</button>
     </div>
   </div>
 </div>
@@ -560,6 +576,13 @@
   <div class="modal-box" style="max-width:560px;">
     <div class="modal-head"><strong>📜 আজকের পরিবর্তনের হিস্ট্রি লগ</strong><button class="btn-danger btn-sm" onclick="closeModal('historyModal')">✕</button></div>
     <div id="historyListBody" style="max-height:350px; overflow-y:auto; font-size:13px;"></div>
+  </div>
+</div>
+
+<div id="trashModal" class="modal" style="z-index:2600;">
+  <div class="modal-box" style="max-width:560px;">
+    <div class="modal-head"><strong>♻️ ডিলিট হিস্ট্রি (রিকভারি বক্স)</strong><button class="btn-danger btn-sm" onclick="closeModal('trashModal')">✕</button></div>
+    <div id="trashListBody" style="max-height:360px; overflow-y:auto; font-size:13px;"></div>
   </div>
 </div>
 
@@ -1124,19 +1147,82 @@
     } else alert('এই কোম্পানি আগেই আছে!');
   }
 
-  function deleteCompany() {
-    const sel = document.getElementById('delCompSelect');
-    const comp = sel ? sel.value : '';
+  function saveToTrash(type, title, payload) {
+    if (!Array.isArray(appData.trash)) appData.trash = [];
+    const time = new Date().toLocaleString('bn-BD');
+    appData.trash.unshift({ id: 'tr_' + Date.now(), type, title, time, payload });
+    if (appData.trash.length > 40) appData.trash.pop();
+  }
+
+  function deleteCompanyOnly() {
+    const comp = document.getElementById('delCompSelect').value;
     if (!comp) return alert('কোনো কোম্পানি সিলেক্ট করা নেই।');
-    if (!confirm('"' + comp + '" কোম্পানি ও এর সব পণ্য মুছতে চান?')) return;
+    if (!confirm('শুধু "' + comp + '" কোম্পানি মুছতে চান? (পণ্যগুলো রিকভারি বক্সে ও ডেটাবেজে থাকবে)')) return;
+    saveToTrash('COMPANY_ONLY', 'কোম্পানি: ' + comp, { company: comp });
+    appData.companies = (appData.companies || []).filter(c => String(c).trim() !== String(comp).trim());
+    saveStorage(); populateCompanyDropdowns(); renderSalesTable(); renderStockTable(); renderLedger();
+    alert('✅ শুধু "' + comp + '" কোম্পানি মুছে ফেলা হয়েছে!');
+  }
+
+  function deleteCompProductsOnly() {
+    const comp = document.getElementById('delCompSelect').value;
+    if (!comp) return alert('কোনো কোম্পানি সিলেক্ট করা নেই।');
+    const prods = (appData.products || []).filter(p => String(p.company).trim() === String(comp).trim());
+    if (prods.length === 0) return alert('এই কোম্পানিতে কোনো পণ্য নেই।');
+    if (!confirm('"' + comp + '" কোম্পানি রেখে শুধু এর ' + prods.length + 'টি পণ্য মুছতে চান?')) return;
+    saveToTrash('PRODUCTS_ONLY', comp + '-এর সব পণ্য (' + prods.length + 'টি)', { company: comp, products: prods });
+    appData.products = (appData.products || []).filter(p => String(p.company).trim() !== String(comp).trim());
+    saveStorage(); renderSalesTable(); renderStockTable();
+    alert('✅ "' + comp + '"-এর পণ্যগুলো মুছে ফেলা হয়েছে!');
+  }
+
+  function deleteCompany() {
+    const comp = document.getElementById('delCompSelect').value;
+    if (!comp) return alert('কোনো কোম্পানি সিলেক্ট করা নেই।');
+    if (!confirm('"' + comp + '" কোম্পানি ও এর সব পণ্য একসাথে মুছতে চান?')) return;
+    const prods = (appData.products || []).filter(p => String(p.company).trim() === String(comp).trim());
+    const led = (appData.ledger || []).filter(l => String(l.company).trim() === String(comp).trim());
+    saveToTrash('FULL_COMPANY', 'কোম্পানি ও পণ্য: ' + comp, { company: comp, products: prods, ledger: led });
     appData.companies = (appData.companies || []).filter(c => String(c).trim() !== String(comp).trim());
     appData.products = (appData.products || []).filter(p => String(p.company).trim() !== String(comp).trim());
     appData.ledger = (appData.ledger || []).filter(l => String(l.company).trim() !== String(comp).trim());
-    Object.keys(appData.daily || {}).forEach(d => { if (appData.daily[d].compData) delete appData.daily[d].compData[comp]; });
-    localStorage.setItem('avaTradersData', JSON.stringify(appData));
-    if (navigator.onLine) fetch(DB_URL, { method: 'PUT', body: JSON.stringify(appData) }).catch(() => {});
-    populateCompanyDropdowns(); renderSalesTable(); renderStockTable(); renderLedger();
-    alert('✅ "' + comp + '" কোম্পানি মুছে ফেলা হয়েছে!');
+    saveStorage(); populateCompanyDropdowns(); renderSalesTable(); renderStockTable(); renderLedger();
+    alert('✅ "' + comp + '" কোম্পানি ও পণ্য মুছে ফেলা হয়েছে!');
+  }
+
+  function openTrashModal() {
+    const body = document.getElementById('trashListBody');
+    const list = appData.trash || [];
+    if (list.length === 0) {
+      body.innerHTML = '<div style="text-align:center;color:#64748b;padding:15px;">রিকভারি বক্সে কোনো ডিলিট করা তথ্য নেই।</div>';
+    } else {
+      body.innerHTML = list.map(t => `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px;border-bottom:1px solid #eee;gap:8px;">
+        <div><strong>${t.title}</strong><br><small style="color:#64748b;">🕒 ${t.time}</small></div>
+        <button class="btn-save btn-sm" onclick="restoreFromTrash('${t.id}')">↩️ রিকভার করুন</button>
+      </div>`).join('');
+    }
+    openModal('trashModal');
+  }
+
+  function restoreFromTrash(tid) {
+    const idx = (appData.trash || []).findIndex(x => x.id === tid);
+    if (idx === -1) return;
+    const item = appData.trash[idx];
+    const p = item.payload || {};
+    if (p.company && !appData.companies.includes(p.company)) appData.companies.push(p.company);
+    if (Array.isArray(p.products)) {
+      p.products.forEach(pr => {
+        if (!appData.products.some(x => x.id === pr.id)) appData.products.push(pr);
+      });
+    }
+    if (Array.isArray(p.ledger)) {
+      p.ledger.forEach(ld => {
+        if (!appData.ledger.some(x => x.id === ld.id)) appData.ledger.push(ld);
+      });
+    }
+    appData.trash.splice(idx, 1);
+    saveStorage(); populateCompanyDropdowns(); renderSalesTable(); renderStockTable(); renderLedger(); openTrashModal();
+    alert('✅ সফলভাবে রিকভার করা হয়েছে!');
   }
 
   function addProduct() {
@@ -1188,7 +1274,13 @@
   function deleteProduct(id) {
     if (!confirm('পণ্যটি মুছে এই সিরিয়ালের ঘরটি ফাঁকা রাখতে চান?')) return;
     const prod = appData.products.find(p => p.id === id);
-    if (prod) { prod.isEmpty = true; prod.name = ''; prod.cost = 0; prod.sale = 0; prod.stock = 0; }
+    if (prod) {
+      saveToTrash('SINGLE_PROD', 'পণ্য: ' + prod.name + ' (' + prod.company + ')', {
+        company: prod.company,
+        products: [{ ...prod, id: 'p_' + Date.now() }]
+      });
+      prod.isEmpty = true; prod.name = ''; prod.cost = 0; prod.sale = 0; prod.stock = 0;
+    }
     saveStorage(); renderSalesTable(); renderStockTable();
   }
 
