@@ -272,6 +272,21 @@
     body.is-admin th.admin-only,
     body.is-admin td.admin-only { display: table-cell; }
     #srPrintHeader, #srSignFooter { display: none; }
+    .pat-grid {
+      display: grid; grid-template-columns: repeat(3, 56px);
+      gap: 18px; justify-content: center; margin: 12px auto;
+      touch-action: none; user-select: none;
+    }
+    .pat-dot {
+      width: 56px; height: 56px; border-radius: 50%;
+      background: #e2e8f0; border: 3px solid #94a3b8;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: bold; color: #64748b; transition: 0.15s;
+    }
+    .pat-dot.active {
+      background: #003399; border-color: #38bdf8;
+      color: #fff; transform: scale(1.1);
+    }
     @keyframes pulse {
       0% { opacity: 1; } 50% { opacity: 0.6; } 100% { opacity: 1; }
     }
@@ -606,6 +621,35 @@
   </div>
 </div>
 
+<div id="unlockModal" class="modal" style="z-index:3500;">
+  <div class="modal-box" style="max-width:360px; text-align:center;">
+    <div class="modal-head">
+      <strong id="unlockModalTitle">🔐 Admin আনলক করুন</strong>
+      <button class="btn-danger btn-sm" onclick="closeModal('unlockModal')">✕</button>
+    </div>
+    <div id="bioUnlockWrap" style="margin-bottom:10px; display:none;">
+      <button class="btn-save" style="width:100%; justify-content:center;" onclick="tryBiometricUnlock()">👤 ফেস লক / ফিঙ্গারপ্রিন্ট দিন</button>
+    </div>
+    <div id="patUnlockSection">
+      <div style="font-size:12px; color:#475569;">আঙুল টেনে প্যাটার্ন আঁকুন:</div>
+      <div class="pat-grid" id="patGrid">
+        <div class="pat-dot" data-num="1">1</div><div class="pat-dot" data-num="2">2</div><div class="pat-dot" data-num="3">3</div>
+        <div class="pat-dot" data-num="4">4</div><div class="pat-dot" data-num="5">5</div><div class="pat-dot" data-num="6">6</div>
+        <div class="pat-dot" data-num="7">7</div><div class="pat-dot" data-num="8">8</div><div class="pat-dot" data-num="9">9</div>
+      </div>
+    </div>
+    <div id="pinUnlockSection" style="margin-top:8px;">
+      <div style="display:flex; gap:6px;">
+        <input type="password" id="unlockPinInput" placeholder="অথবা পিন লিখুন..." style="flex:1; text-align:center; font-size:16px;">
+        <button class="btn-save" onclick="checkPinUnlock()">আনলক</button>
+      </div>
+    </div>
+    <div id="forgotWrap" style="margin-top:12px; border-top:1px solid #eee; padding-top:8px;">
+      <button type="button" class="btn-sm" style="background:none; color:#dc3545; text-decoration:underline;" onclick="openForgotRecovery()">❓ পিন / প্যাটার্ন ভুলে গেছেন?</button>
+    </div>
+  </div>
+</div>
+
 <div id="settingsModal" class="modal">
   <div class="modal-box">
     <div class="modal-head"><strong>⚙️ সেটিংস ও ব্যাকআপ</strong><button class="btn-danger btn-sm" onclick="closeModal('settingsModal')">✕</button></div>
@@ -629,8 +673,21 @@
       <input type="file" id="restoreFile" accept=".json" onchange="importBackup(event)">
     </div><hr>
     <div class="form-group admin-only">
-      <label><strong>Admin পিন পরিবর্তন (ডিফল্ট: 1234):</strong></label>
-      <div style="display:flex; gap:6px;"><input type="password" id="newPinInput" placeholder="নতুন পিন" style="flex:1;"><button class="btn-danger" onclick="changePin()">পিন বদলান</button></div>
+      <label><strong>🔐 মোবাইল সিকিউরিটি (PIN, প্যাটার্ন, ফেস ও রিকভারি):</strong></label>
+      <div style="display:flex; gap:6px;"><input type="password" id="newPinInput" placeholder="নতুন পিন (কমপক্ষে ৪ সংখ্যা)" style="flex:1;"><button class="btn-danger" onclick="changePin()">পিন বদলান</button></div>
+      <div style="margin-top:6px; display:flex; gap:6px; flex-wrap:wrap;">
+        <button class="btn-save btn-sm" style="flex:1; justify-content:center;" onclick="registerBiometric()">👤 ফেস / ফিঙ্গারপ্রিন্ট সেট</button>
+        <button class="btn-ai btn-sm" style="flex:1; justify-content:center;" onclick="openPatternSetup()">🔄 প্যাটার্ন লক সেট</button>
+        <button class="btn-danger btn-sm" onclick="removeBiometric()">বায়ো মুছুন</button>
+      </div>
+      <div style="margin-top:8px; background:#f8fafc; padding:8px; border-radius:6px; border:1px solid #cbd5e1;">
+        <label style="font-size:12px;"><strong>পিন / প্যাটার্ন ভুলে গেলে রিকভারি প্রশ্ন:</strong></label>
+        <input type="text" id="secQuestionInput" placeholder="প্রশ্ন (যেমন: আপনার প্রিয় খাবার কী?)" style="width:100%; margin-top:4px;">
+        <div style="display:flex; gap:6px; margin-top:5px;">
+          <input type="text" id="secAnswerInput" placeholder="গোপন উত্তর লিখুন..." style="flex:1;">
+          <button class="btn-save btn-sm" onclick="saveSecurityQA()">সেভ</button>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -826,28 +883,150 @@
   function openModal(id) { document.getElementById(id).style.display = 'flex'; }
   function closeModal(id) { document.getElementById(id).style.display = 'none'; }
 
-  function toggleRole() {
+  let _patMode = 'UNLOCK', _patSeq = [], _patDrawing = false;
+
+  function unlockAdminUI() {
+    isAdmin = true; document.body.classList.add('is-admin');
+    document.getElementById('roleBadge').innerText = 'Admin (আনলকড)';
+    document.getElementById('roleBadge').style.background = '#28a745';
+    document.getElementById('roleBadge').style.color = '#fff';
+    closeModal('unlockModal');
+    renderSalesTable(); renderStockTable(); renderLedger();
+  }
+
+  async function registerBiometric() {
+    if (!window.PublicKeyCredential) return alert('❌ এই ব্রাউজারে বায়োমেট্রিক সাপোর্ট নেই।');
+    try {
+      const ch = new Uint8Array(32); crypto.getRandomValues(ch);
+      const uid = new Uint8Array(16); crypto.getRandomValues(uid);
+      const cred = await navigator.credentials.create({
+        publicKey: {
+          challenge: ch, rp: { name: "Ava Traders" },
+          user: { id: uid, name: "admin", displayName: "Ava Traders Admin" },
+          pubKeyCredParams: [{ alg: -7, type: "public-key" }, { alg: -257, type: "public-key" }],
+          authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required" },
+          timeout: 60000
+        }
+      });
+      localStorage.setItem('avaBioCredId', btoa(String.fromCharCode(...new Uint8Array(cred.rawId))));
+      alert('✅ ফেস লক / ফিঙ্গারপ্রিন্ট সেট হয়েছে!');
+    } catch (e) { alert('সেট করা যায়নি: ' + e.message); }
+  }
+
+  function removeBiometric() {
+    localStorage.removeItem('avaBioCredId');
+    alert('🗑️ বায়োমেট্রিক লক মুছে ফেলা হয়েছে।');
+  }
+
+  async function tryBiometricUnlock() {
+    const savedBio = localStorage.getItem('avaBioCredId');
+    if (!savedBio || !window.PublicKeyCredential) return false;
+    try {
+      const ch = new Uint8Array(32); crypto.getRandomValues(ch);
+      const rawId = Uint8Array.from(atob(savedBio), c => c.charCodeAt(0));
+      await navigator.credentials.get({
+        publicKey: { challenge: ch, allowCredentials: [{ id: rawId, type: "public-key" }], userVerification: "required", timeout: 60000 }
+      });
+      unlockAdminUI(); return true;
+    } catch (e) { return false; }
+  }
+
+  function initPatternEvents() {
+    const grid = document.getElementById('patGrid');
+    if (!grid || grid.dataset.ready) return;
+    grid.dataset.ready = '1';
+    const addDot = el => {
+      if (!el || !el.classList.contains('pat-dot')) return;
+      const n = el.dataset.num;
+      if (!_patSeq.includes(n)) { _patSeq.push(n); el.classList.add('active'); }
+    };
+    const endDraw = () => {
+      if (!_patDrawing) return;
+      _patDrawing = false;
+      const code = _patSeq.join('-');
+      setTimeout(() => {
+        document.querySelectorAll('.pat-dot').forEach(d => d.classList.remove('active'));
+        if (_patSeq.length < 3) { _patSeq = []; return; }
+        if (_patMode === 'SETUP') {
+          appData.pattern = code; saveStorage(); closeModal('unlockModal');
+          alert('✅ নতুন প্যাটার্ন লক সেভ হয়েছে!');
+        } else if (appData.pattern && code === appData.pattern) {
+          unlockAdminUI();
+        } else { alert('❌ প্যাটার্ন মেলেনি!'); }
+        _patSeq = [];
+      }, 150);
+    };
+    grid.addEventListener('pointerdown', e => { _patDrawing = true; _patSeq = []; addDot(e.target); });
+    grid.addEventListener('pointermove', e => {
+      if (!_patDrawing) return;
+      const el = document.elementFromPoint(e.clientX, e.clientY);
+      addDot(el);
+    });
+    window.addEventListener('pointerup', endDraw);
+  }
+
+  function openPatternSetup() {
+    _patMode = 'SETUP'; initPatternEvents();
+    document.getElementById('unlockModalTitle').innerText = '🔄 নতুন প্যাটার্ন আঁকুন (কমপক্ষে ৩ ডট)';
+    document.getElementById('bioUnlockWrap').style.display = 'none';
+    document.getElementById('patUnlockSection').style.display = 'block';
+    document.getElementById('pinUnlockSection').style.display = 'none';
+    document.getElementById('forgotWrap').style.display = 'none';
+    openModal('unlockModal');
+  }
+
+  async function toggleRole() {
     if (isAdmin) {
       isAdmin = false; document.body.classList.remove('is-admin');
       document.getElementById('roleBadge').innerText = 'Staff (লকড)';
       document.getElementById('roleBadge').style.background = '#ffc107';
       document.getElementById('roleBadge').style.color = '#000';
-    } else {
-      const entered = prompt('Admin পিন দিন (ডিফল্ট: 1234):');
-      if (entered === appData.pin) {
-        isAdmin = true; document.body.classList.add('is-admin');
-        document.getElementById('roleBadge').innerText = 'Admin (আনলকড)';
-        document.getElementById('roleBadge').style.background = '#28a745';
-        document.getElementById('roleBadge').style.color = '#fff';
-      } else if (entered !== null) alert('❌ ভুল পিন!');
+      renderSalesTable(); renderStockTable(); renderLedger(); return;
     }
-    renderSalesTable(); renderStockTable(); renderLedger();
+    const hasBio = !!localStorage.getItem('avaBioCredId');
+    if (hasBio && await tryBiometricUnlock()) return;
+    _patMode = 'UNLOCK'; initPatternEvents();
+    document.getElementById('unlockModalTitle').innerText = '🔐 Admin আনলক করুন';
+    document.getElementById('bioUnlockWrap').style.display = hasBio ? 'block' : 'none';
+    document.getElementById('patUnlockSection').style.display = appData.pattern ? 'block' : 'none';
+    document.getElementById('pinUnlockSection').style.display = 'block';
+    document.getElementById('forgotWrap').style.display = 'block';
+    document.getElementById('unlockPinInput').value = '';
+    openModal('unlockModal');
+  }
+
+  function checkPinUnlock() {
+    const val = document.getElementById('unlockPinInput').value.trim();
+    if (val === appData.pin) unlockAdminUI();
+    else alert('❌ ভুল পিন!');
+  }
+
+  function openForgotRecovery() {
+    const q = appData.secQ || 'মাস্টার রিকভারি কোড দিন (ডিফল্ট: AVA9999):';
+    const ans = prompt('🔑 পিন / প্যাটার্ন রিকভারি\nপ্রশ্ন: ' + q);
+    if (ans !== null && ((appData.secA && ans.trim().toLowerCase() === appData.secA.toLowerCase()) || ans.trim() === 'AVA9999')) {
+      const np = prompt('✅ পরিচয় নিশ্চিত হয়েছে! এখন নতুন ৪ সংখ্যার পিন দিন:');
+      if (np && np.trim().length >= 4) {
+        appData.pin = np.trim(); appData.pattern = ''; saveStorage();
+        unlockAdminUI(); alert('✅ নতুন পিন সেভ হয়েছে এবং পুরনো প্যাটার্ন রিসেট হয়েছে!');
+      }
+    } else if (ans !== null) alert('❌ উত্তর ভুল হয়েছে!');
   }
 
   function changePin() {
     const np = document.getElementById('newPinInput').value.trim();
     if (np.length >= 4) { appData.pin = np; saveStorage(); document.getElementById('newPinInput').value = ''; alert('✅ পিন সেভ হয়েছে!'); }
     else alert('কমপক্ষে ৪ সংখ্যার পিন দিন।');
+  }
+
+  function saveSecurityQA() {
+    const q = document.getElementById('secQuestionInput').value.trim();
+    const a = document.getElementById('secAnswerInput').value.trim();
+    if (!q || !a) return alert('প্রশ্ন এবং উত্তর দুটোই লিখুন।');
+    appData.secQ = q; appData.secA = a; saveStorage();
+    document.getElementById('secQuestionInput').value = '';
+    document.getElementById('secAnswerInput').value = '';
+    alert('✅ গোপন প্রশ্ন ও উত্তর সেভ হয়েছে!');
   }
   function populateCompanyDropdowns() {
     ['companySelect', 'prodCompSelect', 'ledgerCompanySelect', 'delCompSelect'].forEach(id => {
