@@ -794,32 +794,66 @@
     if (e.target.tagName === 'INPUT' && (e.target.type === 'text' || e.target.type === 'number')) activeInput = e.target;
   });
   function fmt(n) { return Math.round((n + Number.EPSILON) * 100) / 100; }
-  const DB_URL = 'https://' + 'ava-traders-default-rtdb' + '.firebaseio' + '.com/avaData.json';
-  let syncTimer = null;
+  const DB_BASE = 'https://' + 'ava-traders-default-rtdb' + '.firebaseio' + '.com/avaData';
+  const DB_URL = DB_BASE + '.json';
+  let syncTimer = null, isSyncing = false;
   function updateNetBadge(txt, bg) {
     const b = document.getElementById('netStatusBadge');
     if (b) { b.textContent = txt; b.style.background = bg; }
   }
-  function saveStorage(skipCloud) {
+  function getDirtyKeys() {
+    return JSON.parse(localStorage.getItem('avaDirtyKeys') || '{}');
+  }
+  function markDirty(path) {
+    const d = getDirtyKeys(); d[path] = Date.now();
+    localStorage.setItem('avaDirtyKeys', JSON.stringify(d));
+  }
+  function saveStorage(skipCloud, dirtyPath) {
+    if (!skipCloud) {
+      appData.lastUpdated = Date.now();
+      markDirty(dirtyPath || 'ALL');
+    }
     localStorage.setItem('avaTradersData', JSON.stringify(appData));
     if (!skipCloud) {
-      localStorage.setItem('avaPendingSync', '1');
       if (navigator.onLine) {
         updateNetBadge('🔄 সিঙ্ক হচ্ছে...', '#d97706');
         clearTimeout(syncTimer);
-        syncTimer = setTimeout(() => {
-          fetch(DB_URL, { method: 'PUT', body: JSON.stringify(appData) })
-            .then(r => { if (r.ok) { localStorage.removeItem('avaPendingSync'); updateNetBadge('🟢 অনলাইন (সিঙ্কড)', '#16a34a'); } })
-            .catch(() => updateNetBadge('🔴 অফলাইন (লোকালে সেভ)', '#dc2626'));
-        }, 400);
+        syncTimer = setTimeout(pushDirtyToCloud, 400);
       } else {
         updateNetBadge('🔴 অফলাইন (লোকালে সেভ)', '#dc2626');
       }
     }
   }
+  async function pushDirtyToCloud() {
+    const dirty = getDirtyKeys();
+    const keys = Object.keys(dirty);
+    if (keys.length === 0 || !navigator.onLine || isSyncing) return;
+    isSyncing = true;
+    try {
+      if (keys.includes('ALL')) {
+        const r = await fetch(DB_URL, { method: 'PUT', body: JSON.stringify(appData) });
+        if (!r.ok) throw new Error();
+      } else {
+        for (const k of keys) {
+          const parts = k.split('/');
+          let val = appData;
+          for (const p of parts) val = val ? val[p] : undefined;
+          if (val !== undefined) {
+            const r = await fetch(`${DB_BASE}/${k}.json`, { method: 'PUT', body: JSON.stringify(val) });
+            if (!r.ok) throw new Error();
+          }
+        }
+        await fetch(`${DB_BASE}/lastUpdated.json`, { method: 'PUT', body: JSON.stringify(appData.lastUpdated) });
+      }
+      localStorage.removeItem('avaDirtyKeys');
+      updateNetBadge('🟢 অনলাইন (সিঙ্কড)', '#16a34a');
+    } catch (e) {
+      updateNetBadge('🔴 অফলাইন (লোকালে সেভ)', '#dc2626');
+    } finally { isSyncing = false; }
+  }
   async function syncFromCloud() {
     if (!navigator.onLine) { updateNetBadge('🔴 অফলাইন (লোকালে সেভ)', '#dc2626'); return; }
-    if (localStorage.getItem('avaPendingSync') === '1') { saveStorage(false); return; }
+    if (Object.keys(getDirtyKeys()).length > 0) { pushDirtyToCloud(); return; }
     const activeTag = document.activeElement && document.activeElement.tagName;
     if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
     try {
@@ -827,6 +861,8 @@
       const cloudData = await res.json();
       updateNetBadge('🟢 অনলাইন (সিঙ্কড)', '#16a34a');
       if (cloudData && cloudData.companies) {
+        const cTime = cloudData.lastUpdated || 0, lTime = appData.lastUpdated || 0;
+        if (cTime < lTime) return;
         cloudData.products = cloudData.products || [];
         cloudData.daily = cloudData.daily || {};
         cloudData.ledger = cloudData.ledger || [];
@@ -838,8 +874,6 @@
           renderStockTable();
           renderLedger();
         }
-      } else if (appData && appData.companies) {
-        saveStorage(false);
       }
     } catch (e) { updateNetBadge('🔴 অফলাইন (লোকালে সেভ)', '#dc2626'); }
   }
@@ -1461,7 +1495,9 @@
     };
     appData.daily[date].exp = getDynamicList('expList');
     if (changes.length > 0) logDailyHistory(date, `[${comp}] ${changes.join(', ')}`);
-    saveStorage(); renderStockTable();
+    saveStorage(false, `daily/${date}`);
+    saveStorage(false, 'products');
+    renderStockTable();
     if (!isAuto) { renderSalesTable(); alert('✅ হিসাব ও স্টক সেভ হয়েছে!'); }
   }
 
